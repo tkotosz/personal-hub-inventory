@@ -1,59 +1,67 @@
 # inventory
 
-A [personal-hub](https://github.com/tkotosz/personal-hub) service built with the
-[Turnout](https://turnout.readthedocs.io/) framework. It meets the platform's service contract
-(personal-hub `docs/architecture.md`, section 7) and is the template new Turnout services are
-made from: copy it, run `bin/rename <name>`, replace the example.
+What the owner has (sports gear, household appliances, electronics, tools): a
+[personal-hub](https://github.com/tkotosz/personal-hub) service built with the
+[Turnout](https://turnout.readthedocs.io/) framework. An **item** has its facts (brand, model,
+details, serial number, how many, where it is), how it came (bought, a gift), the day it arrived
+(a day, a month or only a year), its price, its warranty and return window, and its status: in
+use, or gone (returned, sold, given away, thrown out, lost, broken) since a day, with the refund
+or the sale's price. An order is a **purchase** (shop, seller, order number, day, total, link)
+with its items and its papers. Each item has a timeline of notes, links and files (receipt,
+warranty, manual, photo), one category from the owner's flat list, and links to matters in
+`matters`. Warranties and return windows remind through personal-hub's notifier; every item is
+a search document for personal-hub's search.
 
-- **Admin GraphQL** at `/graphql/admin`: a Federation v2 subgraph (`schema/admin.graphql`,
-  tkotosz/graphql-federation), each field resolved by running a use case.
-- **Events** as CloudEvents on the `events` exchange: recorded in an outbox table in the change's
-  transaction, sent by the worker; the events it listens to taken from its own queue and handled
-  once each (tkotosz/cloudevents-outbox, `Pdo\` and `Amqp\`).
-- `GET /health`, `GET /metrics` (Prometheus text, `inventory_…`), `GET /mcp-tools/admin.graphql`
-  (its tools for Claude).
-- **Logs** as JSON lines on the error output with `service`, `correlationId`, `traceId`; the
-  correlation id from the gateway's `x-correlation-id` (a PSR-15 middleware); **traces** through
-  OpenTelemetry's PSR-15 and PDO instrumentation, continued by the event consumer.
-- **Migrations** (`migrations/*.sql`, `Turnout\Database\Migrations`) in the `-migrate`
-  container, which also declares the service's queue.
-
-The example: a note written through GraphQL (`createInventoryNote`) is kept and announced
-(`inventory.note.created`); the service's own consumer takes that event from its queue and marks
-the note acknowledged (`acknowledgedAt`), once.
+- **Admin GraphQL** at `/graphql/admin` (`schema/admin.graphql`): an item's and a purchase's page,
+  items by category, status, location and words, deleted items, purchases, categories, locations,
+  warranties ending, spending by category or year (per currency, never converted); creating
+  purchases with their items, changing, marking gone, notes, links, files, links to matters,
+  categories, deleting and restoring. It also adds `items` to matters' `Matter` entity: the
+  gateway answers `matter { title items { name } }` from both services.
+- **Events** (CloudEvents through the outbox): `inventory.item.*`, `inventory.purchase.*`,
+  `inventory.notification.requested` (contract/notifications.md), `inventory.searchDocument.*`
+  and `inventory.searchReindex.completed` (contract/search.md); it consumes
+  `search.reindex.requested`.
+- **The worker** sends the outbox and handles events, sends the reminders due every minute
+  (a warranty 30 and 7 days before it runs out, a return window 2 days before and on its last day,
+  at 09:00), and purges items deleted more than 30 days ago once a day.
+- **Files** are not handled here: the admin app (or Claude, through files' tools) puts them in the
+  files service, at `inventory/<item id>/<name>` or `inventory/purchases/<purchase id>/<name>`, or
+  leaves one where it is (the inbox); the service records it with its role.
+- **Tools for Claude** in `mcp-tools/admin.graphql` (`inventory_find`, `inventory_add_purchase`, …);
+  `GET /health`, `GET /metrics` (`inventory_outbox_pending`, `inventory_items_in_use`).
+- **Settings**: `INVENTORY_TIME_ZONE` (days and reminders, `Europe/Budapest` by default),
+  `INVENTORY_CURRENCY` (an amount given without a currency, `HUF` by default).
+- **Money** is kept in minor units with its ISO 4217 currency, written in the API as a decimal
+  string (`"412300.00"`: GraphQL's `Int` stops at 2 147 483 647).
 
 ## Running it
 
-personal-hub runs beside it (`../personal-hub`, `make up` there):
-
 ```sh
-make up        # .env.docker with its database and broker user (bin/add-service), build, start, compose the schemas
-make test      # Behat and PHPUnit in a container (the contract tests on the service's own database)
+make test      # Behat and PHPUnit in a container, against a PostgreSQL of its own (no platform needed)
 make lint      # PHPStan (level max, the layers) and PHPCS
+make dev-down  # stop that PostgreSQL
+
+make up        # beside personal-hub (../personal-hub, `make up` there): .env.docker with its database
+               # and broker user (bin/add-service), build, start, compose the gateways' schemas
 make down
 ```
 
-In personal-hub, `make contract-verify` checks it with the other services.
+The standalone checks use the Compose project `personal-hub-inventory-dev` and port
+`127.0.0.1:58901`. In personal-hub, `make contract-verify` checks the running service with the
+others.
 
-## A new service from it
+## Made from the starter
 
-```sh
-cp -r personal-hub-turnout-inventory personal-hub-<name> && cd personal-hub-<name>
-rm -rf .git .env.docker vendor var && git init -b main
-bin/rename <name>                 # every inventory / Inventory in the files
-composer update --lock            # the package's new name in composer.lock
-make up && make test && make lint
-```
-
-Then replace the example with the service's own: `src/Domain`, `src/Application`,
-`migrations/001-notes.sql`, `schema/admin.graphql`, `mcp-tools/admin.graphql`,
-`src/Presentation/Events/Subscriptions.php` and `HandleEvent`, the labels
-`personal-hub.events.*` in `compose.yaml`, `features/` and `tests/`.
+Made from `personal-hub-turnout-starter` (`bin/rename inventory`), the example replaced.
 
 ## Layout and tests
 
-As the Turnout skeleton (see `AGENTS.md`): `src/Domain/`, `src/Application/<UseCase>/`,
-`src/Infrastructure/` (PostgreSQL, in memory), and the ways in: `src/Presentation/Http/`,
-`src/Presentation/Cli/` (`db:migrate`, `worker:run`) and `src/Presentation/Events/`. The five
-kinds of tests, one example of each: `features/` (Behat), `tests/Unit/`, `tests/Ports/`,
-`tests/Contract/` (in memory and PostgreSQL), `tests/EndToEnd/`.
+As the Turnout skeleton (see `AGENTS.md`): `src/Domain/`, `src/Application/<UseCase>/` (and
+`Views/`, what the pages and lists read), `src/Infrastructure/` (PostgreSQL, in memory), and the
+ways in: `src/Presentation/Http/`, `src/Presentation/Cli/` (`db:migrate`, `worker:run`) and
+`src/Presentation/Events/`. The five kinds of tests: `features/` (Behat: the business rules, one
+feature per part), `tests/Unit/` (money, partial dates, reminders, an update's fields),
+`tests/Ports/` (GraphQL and the events' way in), `tests/Contract/` (the store, in memory and
+PostgreSQL, search documents included), `tests/EndToEnd/` (the contract's endpoints, GraphQL,
+matters' entity, the tool file against the schema).

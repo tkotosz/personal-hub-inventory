@@ -1,9 +1,11 @@
-# A personal-hub service built with Turnout
+# inventory: a personal-hub service built with Turnout
 
 See `README.md` for how it is laid out, run and checked. It meets personal-hub's service contract
 (`../personal-hub/docs/architecture.md`, section 7, and `contract/`); `make contract-verify` in
-personal-hub checks it. Everything runs in containers (`make up`, `make test`, `make lint`): the
-image has the PHP extensions the service needs (amqp, pdo_pgsql, opentelemetry).
+personal-hub checks it. Everything runs in containers: `make test` and `make lint` on their own
+(`compose.dev.yaml`: the dev image and a PostgreSQL of its own on `127.0.0.1:58901`, no platform
+needed), `make up` beside the running platform. The image has the PHP extensions the service
+needs (amqp, pdo_pgsql, opentelemetry).
 
 - Hub conventions as plain code: `src/Presentation/Http/GraphQL/` (the subgraph, resolvers
   running use cases; expected problems as `userErrors`, a `BrokenPipe` as a GraphQL error),
@@ -11,7 +13,7 @@ image has the PHP extensions the service needs (amqp, pdo_pgsql, opentelemetry).
   (the queue's bindings and the handler: one use case per event type, deduplicated by event id),
   `src/Presentation/Cli/` (`db:migrate`, `worker:run`), `config/services.php` (database, broker,
   outbox, logger). A change that records an event records it through `EventRecorder` inside the
-  change's own transaction (`PostgresNotes::add()`).
+  change's own transaction (`PostgresInventory::saveItem()`).
 - The labels in `compose.yaml` describe the service to the platform (personal-hub
   `contract/labels.md`): keep `personal-hub.events.publishes` / `.consumes` in step with what the
   code records and with `Subscriptions`.
@@ -29,15 +31,15 @@ image has the PHP extensions the service needs (amqp, pdo_pgsql, opentelemetry).
   by hand in `src/Presentation/Cli/Cli.php`.
 - An endpoint, a use case, a command, and a flow several share, is a class making its pipeline:
   the flow returned by `__invoke()`, its `@return` naming the errors it can give, its steps named
-  by class (`->pipe(SaveNote::class)`). The kernel has the container make every class named; a
+  by class (`->pipe(KeepNewItem::class)`). The kernel has the container make every class named; a
   class's dependencies go in its own constructor, never passed along.
 - A console command is marked `#[Command('group:name', …)]`: from its input class (constructor
   parameters marked `#[Argument]` / `#[Option]`) to an `Outcome`, every error answered
   (`SomethingBroke` last).
 - Steps are small classes with typed `__invoke()`. A domain error is a value returned, never an
   exception thrown.
-- A value with a rule is a value object (`NoteText`: a private constructor, `from()` giving the
-  value or a domain error, `asString()`, `equals()`); what holds one holds a valid one. Every
+- A value with a rule is a value object (`ItemName`: a private constructor, `from()` giving the
+  value or a domain error, `asString()`); what holds one holds a valid one. Every
   dependency is required: no optional constructor argument with a default object.
 - PHP's functions that fail by returning `false` are called as their `Safe\` versions
   (`use function Safe\fopen;`); PHPStan reports one that isn't. An adapter catches Safe's
@@ -61,6 +63,9 @@ image has the PHP extensions the service needs (amqp, pdo_pgsql, opentelemetry).
     cases for the in-memory and the real adapter, through a data provider;
   - end to end (`tests/EndToEnd/`): a few, through the booted kernel.
   A behavior is tested at one level only.
+- Names in the composed schema are shared with every other service: a generic name (a type
+  `Money`, a field `categories`) is prefixed (`InventoryMoney`, `itemCategories`), so another
+  service's never collides with it.
 - `composer.lock` is committed. CI (`.github/workflows/ci.yml`) installs from it and audits it
   (`composer audit --locked`), weekly too. Composer runs on the host (it needs git for the VCS
   repositories): `composer require … --ignore-platform-req=ext-amqp
