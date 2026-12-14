@@ -19,8 +19,8 @@ use DateTimeZone;
 
 /**
  * The inventory in memory: for the application tests. What a real store announces is listed
- * instead: `announced` (event type and subject), `notifications`, and `searchDocuments` (the
- * latest by item id; null after a deletion).
+ * instead: `announced` (event type and subject), `notifications`, `searchDocuments` (the latest by
+ * item id; null after a deletion) and `documentLog` (every one, in order).
  */
 final class InMemoryInventory implements Inventory
 {
@@ -53,6 +53,9 @@ final class InMemoryInventory implements Inventory
 
     /** @var array<string, array<string, mixed>|null> */
     public array $searchDocuments = [];
+
+    /** @var list<array{string, array<string, mixed>|null}> every search document announced, in order (null: deleted) */
+    public array $documentLog = [];
 
     public function __construct(private readonly DateTimeZone $zone = new DateTimeZone('Europe/Budapest'))
     {
@@ -124,8 +127,13 @@ final class InMemoryInventory implements Inventory
     public function deletePurchase(Purchase $purchase, DateTimeImmutable $at): void
     {
         foreach ($this->items as $id => $item) {
-            if ($item->purchaseId === $purchase->id) {
-                $this->items[$id] = $item->withoutPurchase($at);
+            if ($item->purchaseId !== $purchase->id) {
+                continue;
+            }
+            $this->items[$id] = $item->deletedAt === null
+                ? $item->withoutPurchase($at)
+                : $item->changed($item->facts, $item->categoryId, null, $item->updatedAt);
+            if ($item->deletedAt === null) {
                 $this->announceItem($this->items[$id], 'updated');
             }
         }
@@ -369,6 +377,7 @@ final class InMemoryInventory implements Inventory
     {
         if ($item->deletedAt !== null) {
             $this->searchDocuments[$item->id] = null;
+            $this->documentLog[] = [$item->id, null];
             $this->announce('inventory.searchDocument.deleted', $item->id);
 
             return;
@@ -380,6 +389,7 @@ final class InMemoryInventory implements Inventory
             $this->entriesOfItem($item->id),
             $this->zone,
         )->data();
+        $this->documentLog[] = [$item->id, $this->searchDocuments[$item->id]];
         $this->announce('inventory.searchDocument.updated', $item->id);
     }
 
