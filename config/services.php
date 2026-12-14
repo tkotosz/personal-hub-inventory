@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
-use App\Application\ListNotes\ReadModel\ListedNotes;
-use App\Domain\Notes;
+use App\Application\Shared\DefaultCurrency;
+use App\Domain\Currency;
+use App\Domain\Ids;
+use App\Domain\Inventory;
 use App\Infrastructure\Events\CorrelationIdExtension;
 use App\Infrastructure\Postgres\Connection;
-use App\Infrastructure\Postgres\PostgresNotes;
+use App\Infrastructure\Postgres\PostgresInventory;
+use App\Infrastructure\Uuid7Ids;
 use App\Presentation\Cli\Cli;
 use App\Presentation\Http\Api;
 use App\Presentation\Http\Middleware;
@@ -50,10 +53,23 @@ return [
         $required($c, 'MESSAGE_BROKER_URL'),
     ),
 
-    // the example's notes, kept and read in PostgreSQL
-    Notes::class => PostgresNotes::class,
-    ListedNotes::class => PostgresNotes::class,
+    // the items, purchases and categories, kept in PostgreSQL; ids as UUIDv7; days and reminders
+    // in the owner's time zone (INVENTORY_TIME_ZONE, Europe/Budapest by default); an amount given
+    // without a currency in the owner's (INVENTORY_CURRENCY, HUF by default)
+    Inventory::class => PostgresInventory::class,
+    Ids::class => Uuid7Ids::class,
     ClockInterface::class => SystemClock::class,
+    DateTimeZone::class => static fn (Container $c): DateTimeZone => new DateTimeZone(
+        $c->get(Environment::class)->variable('INVENTORY_TIME_ZONE') ?? 'Europe/Budapest',
+    ),
+    DefaultCurrency::class => static function (Container $c): DefaultCurrency {
+        $currency = Currency::from($c->get(Environment::class)->variable('INVENTORY_CURRENCY') ?? 'HUF');
+        if (!$currency instanceof Currency) {
+            throw new LogicException('INVENTORY_CURRENCY is no ISO 4217 code (HUF, EUR)');
+        }
+
+        return new DefaultCurrency($currency);
+    },
 
     // events: recorded in the outbox table in the change's transaction, with the trace and the
     // request's correlation id; handled once per event (Deduplication)
