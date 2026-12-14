@@ -105,7 +105,8 @@ final readonly class InventoryRows
         $status = ItemStatus::tryFrom(self::string($row, 'status'));
         $acquiredOn = self::nullableString($row, 'acquired_on');
         $partial = $acquiredOn === null ? null : PartialDate::from($acquiredOn);
-        if (!$name instanceof ItemName || $acquired === null || $status === null || ($acquiredOn !== null && $partial === null)) {
+        $badDate = $acquiredOn !== null && $partial === null;
+        if (!$name instanceof ItemName || $acquired === null || $status === null || $badDate) {
             throw new RuntimeException('A stored item is not an item');
         }
         $facts = ItemFacts::from(

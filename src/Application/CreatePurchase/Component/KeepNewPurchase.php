@@ -65,7 +65,13 @@ final readonly class KeepNewPurchase
         $purchase = new Purchase($this->ids->next(), $facts, $now, $now);
         $items = [];
         foreach ($read as [$itemFacts, $category]) {
-            $items[] = Item::add($this->ids->next(), $itemFacts, $this->categories->idFor($category), $purchase->id, $now);
+            $items[] = Item::add(
+                $this->ids->next(),
+                $itemFacts,
+                $this->categories->idFor($category),
+                $purchase->id,
+                $now,
+            );
         }
         $this->inventory->addPurchase($purchase, $items, $matterIds);
 

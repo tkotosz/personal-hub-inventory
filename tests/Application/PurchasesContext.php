@@ -136,7 +136,10 @@ final class PurchasesContext implements Context
         Assert::same($this->inventory->purchases(), []);
     }
 
-    /** @param list<string> $matterIds */
+    /**
+     * @param array<string, string> $purchase
+     * @param list<string> $matterIds
+     */
     private function add(array $purchase, TableNode $items, array $matterIds): void
     {
         $rows = $items->getColumnsHash();

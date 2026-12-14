@@ -33,7 +33,11 @@ final readonly class PurchaseFields
         }
         $orderedOn = ItemFields::day($input->orderedOn, 'orderedOn');
         if ($orderedOn === null) {
-            return new InvalidInput('INVALID_DATE', ['input', 'orderedOn'], 'The day it was ordered is needed (YYYY-MM-DD).');
+            return new InvalidInput(
+                'INVALID_DATE',
+                ['input', 'orderedOn'],
+                'The day it was ordered is needed (YYYY-MM-DD).',
+            );
         }
         if ($orderedOn instanceof InvalidInput) {
             return $orderedOn;

@@ -72,8 +72,12 @@ final readonly class Item
     }
 
     /** Gone since a day; an amount only for a return (the refund) or a sale. */
-    public function gone(ItemStatus $status, Day $on, ?Money $amount, DateTimeImmutable $at): self|NotAllowed|InvalidInput
-    {
+    public function gone(
+        ItemStatus $status,
+        Day $on,
+        ?Money $amount,
+        DateTimeImmutable $at,
+    ): self|NotAllowed|InvalidInput {
         if (!$status->isGone()) {
             return new InvalidInput(
                 'INVALID_STATUS',

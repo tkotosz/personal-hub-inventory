@@ -1,19 +1,137 @@
 # The service's tools for Claude (personal-hub contract/mcp-tools.md): one named operation per
 # tool; inputs come from the variables, descriptions from the directive and the schema.
+# They read and change only inventory's own fields (a linked matter by its id), so they work
+# whether or not matters is composed.
 
-query InventoryListNotes($first: Int = 20, $after: String)
-@mcpTool(name: "inventory_list_notes", description: "Lists the example's notes, newest first. Page with `after` = the previous page's endCursor.") {
-  inventoryNotes(first: $first, after: $after) {
-    nodes { id text createdAt acknowledgedAt }
+query InventoryFind($query: String, $categoryId: ID, $location: String, $status: ItemStatusFilter = ANY, $first: Int = 20, $after: String)
+@mcpTool(name: "inventory_find", description: "Finds the owner's items (things they have or had: sports gear, appliances, electronics, tools) whose name, brand, model, details, serial number, purchase (shop, seller, order number), category, location, notes, link titles or file names hold every word of `query` (case and accents ignored). `status`: ANY (default, gone ones too), IN_USE or GONE. `categoryId` and `location` narrow it (inventory_categories lists both). Latest arrived first; page with `after` = the previous page's endCursor.") {
+  items(filter: { query: $query, categoryId: $categoryId, location: $location, status: $status }, first: $first, after: $after) {
+    nodes {
+      id name brand model details quantity location status goneOn acquiredOn warrantyUntil returnBy
+      category { name } price { amount currency } purchase { id shop orderedOn }
+    }
     pageInfo { hasNextPage endCursor }
     totalCount
   }
 }
 
-mutation InventoryCreateNote($text: String!)
-@mcpTool(name: "inventory_create_note", description: "Writes a note (1 to 500 characters). userErrors explains a refused text.") {
-  createInventoryNote(input: { text: $text }) {
-    note { id text createdAt }
+query InventoryGet($id: ID!)
+@mcpTool(name: "inventory_get", description: "One item with everything: its facts, price, warranty and return window, status, its purchase (shop, seller, order number, total, the order's files such as the invoice, its other items), its own notes, links and files newest first (each file with its role: RECEIPT, WARRANTY, MANUAL, PHOTO, OTHER), the matters it is linked to (their ids: matters_get shows them) and its next reminder. Files open in the admin app at {ADMIN_URL}/ids/<fileId>.") {
+  item(id: $id) {
+    id name brand model details serialNumber quantity location acquired acquiredOn
+    category { id name }
+    price { amount currency }
+    warrantyUntil warrantyNote returnBy status goneOn goneAmount { amount currency }
+    nextReminderAt deletedAt
+    purchase {
+      id shop seller orderNumber orderedOn orderLink total { amount currency }
+      files { id fileId name role mediaType }
+      items { id name status }
+    }
+    entries { id kind createdAt text url title file { fileId name role mediaType } }
+    matterLinks { matterId }
+  }
+}
+
+mutation InventoryAddPurchase($input: CreatePurchaseInput!)
+@mcpTool(name: "inventory_add_purchase", description: "Adds what the owner bought: one order (shop, the day it was ordered YYYY-MM-DD, optional seller when not the shop itself such as a marketplace partner, order number, total paid with shipping, link to the order) with its items in one go, as an order confirmation lists them. Skip what is not an item to keep: consumables (glue, tape, batteries, food), digital purchases (games and books are in media), subscriptions. Each item: name (what the owner would call it: 'Pedals', 'Dishwasher'), brand, model, details (one line: size, color), quantity, category by name (prefer the names inventory_categories lists; a new name makes a new category), price = its line on the order (all of them together), warrantyMonths (counted from the order's day) or warrantyUntil, returnBy (the last day to send it back, for online orders). Amounts are decimals in a currency: {amount: \"24990\", currency: \"HUF\"} or {amount: \"34.99\", currency: \"EUR\"}; without a currency the owner's (HUF). Items arrive on the order's day unless acquiredOn is given. `matterIds`: matters this purchase ended (\"Buy new pedals\"), every item is linked to them; then close the matter with matters_close and an outcome line. The invoice often comes later: inventory_add_purchase_file.") {
+  createPurchase(input: $input) {
+    purchase { id shop orderedOn total { amount currency } items { id name price { amount currency } warrantyUntil returnBy category { name } } }
+    userErrors { path code message }
+  }
+}
+
+mutation InventoryAdd($input: CreateItemInput!)
+@mcpTool(name: "inventory_add", description: "Adds one item without an order (a gift, an old thing, a cash buy without papers), or to an existing purchase (`purchaseId`). Only `name` is needed; the rest as in inventory_add_purchase: brand, model, details, serialNumber, quantity, category by name, location (where it is: 'garage'), acquired BOUGHT|GIFT|OTHER, acquiredOn (YYYY-MM-DD, or only YYYY-MM or YYYY for old things), price {amount: \"12990\", currency: \"HUF\"} or {amount: \"19.90\", currency: \"EUR\"}, warrantyUntil or warrantyMonths (from acquiredOn, which then needs a full day), warrantyNote, returnBy, matterIds.") {
+  createItem(input: $input) {
+    item { id name category { name } acquiredOn price { amount currency } warrantyUntil returnBy purchase { id shop } }
+    userErrors { path code message }
+  }
+}
+
+mutation InventoryUpdate($id: ID!, $input: UpdateItemInput!)
+@mcpTool(name: "inventory_update", description: "Changes an item's fields: only those given change, one given null is cleared (as in inventory_add; `purchaseId` moves it to a purchase, null takes it off). Amounts as {amount: \"24990\", currency: \"HUF\"} or {amount: \"34.99\", currency: \"EUR\"}. To mark it gone use inventory_mark_gone.") {
+  updateItem(id: $id, input: $input) {
+    item { id name brand model details quantity location category { name } acquiredOn price { amount currency } warrantyUntil warrantyNote returnBy purchase { id shop } }
+    userErrors { path code message }
+  }
+}
+
+mutation InventoryMarkGone($itemId: ID!, $status: ItemStatus!, $on: String, $amount: InventoryMoneyInput)
+@mcpTool(name: "inventory_mark_gone", description: "Marks an item gone: RETURNED, SOLD, GIVEN_AWAY, THROWN_OUT, LOST or BROKEN, on a day (YYYY-MM-DD, today by default). A return may carry the refund, a sale what it brought: {amount: \"30000\", currency: \"HUF\"} or {amount: \"25\", currency: \"EUR\"}. Gone items stay findable; deleting is only for mistakes.") {
+  markItemGone(input: { itemId: $itemId, status: $status, on: $on, amount: $amount }) {
+    item { id name status goneOn goneAmount { amount currency } }
+    userErrors { path code message }
+  }
+}
+
+mutation InventoryAddNote($itemId: ID!, $text: String!)
+@mcpTool(name: "inventory_add_note", description: "Adds a note to an item's timeline ('chain replaced at 3 000 km', 'descaled').") {
+  addItemNote(input: { itemId: $itemId, text: $text }) {
+    entry { id kind createdAt }
+    userErrors { path code message }
+  }
+}
+
+mutation InventoryAddLink($itemId: ID!, $url: String!, $title: String)
+@mcpTool(name: "inventory_add_link", description: "Adds a web link (http or https) with a title to an item's timeline: the product page, the manual online, a support page. Look the title up rather than guess it.") {
+  addItemLink(input: { itemId: $itemId, url: $url, title: $title }) {
+    entry { id kind url title }
+    userErrors { path code message }
+  }
+}
+
+mutation InventoryAddFile($itemId: ID!, $fileId: ID!, $path: String!, $name: String!, $mediaType: String, $size: Int, $role: ItemFileRole = OTHER)
+@mcpTool(name: "inventory_add_file", description: "Records a file already in the hub on an item, with its role: RECEIPT, WARRANTY (a warranty card), MANUAL, PHOTO (the first photo is the item's picture) or OTHER. A file the owner attached to the chat: files_upload_url, then files_move it to `inventory/<item id>/<name>` with the id the upload answered; a file already in the hub (the inbox) can be recorded where it is. Pass its id, path and name, with its media type and size when known. For an order's invoice use inventory_add_purchase_file.") {
+  addItemFile(input: { itemId: $itemId, fileId: $fileId, path: $path, name: $name, mediaType: $mediaType, size: $size, role: $role }) {
+    entry { id kind file { fileId name role } }
+    userErrors { path code message }
+  }
+}
+
+mutation InventoryAddPurchaseFile($purchaseId: ID!, $fileId: ID!, $path: String!, $name: String!, $mediaType: String, $size: Int, $role: ItemFileRole = RECEIPT)
+@mcpTool(name: "inventory_add_purchase_file", description: "Records a file already in the hub on a purchase, shared by its items: the invoice (RECEIPT, the default), often arriving days after the order or only as a download link. Put an attached file at `inventory/purchases/<purchase id>/<name>` (files_upload_url, then files_move with the id the upload answered), or record one already in the hub (the inbox) where it is; then pass its id, path and name, with its media type and size when known.") {
+  addPurchaseFile(input: { purchaseId: $purchaseId, fileId: $fileId, path: $path, name: $name, mediaType: $mediaType, size: $size, role: $role }) {
+    file { id fileId name role }
+    purchase { id shop files { name role } }
+    userErrors { path code message }
+  }
+}
+
+mutation InventoryLinkMatter($itemId: ID!, $matterId: ID!)
+@mcpTool(name: "inventory_link_matter", description: "Links an item to a matter (its id from matters_find or matters_create): a matter that ended in buying it, or one about it ('Dishwasher: warranty claim'). The same link twice is one.") {
+  linkItemMatter(input: { itemId: $itemId, matterId: $matterId }) {
+    item { id name matterLinks { matterId } }
+    userErrors { path code message }
+  }
+}
+
+query InventoryWarranties($withinDays: Int = 60)
+@mcpTool(name: "inventory_warranties", description: "The owner's items in use whose warranty runs out (WARRANTY) or whose window to send them back closes (RETURN) from today to within `withinDays` days, the soonest first, with the days left and the item's purchase (where a claim goes: the seller, else the shop).") {
+  warrantiesEnding(withinDays: $withinDays) {
+    kind date daysLeft
+    item { id name brand model purchase { shop seller orderNumber } }
+  }
+}
+
+query InventorySpending($groupBy: ItemSpendingGroupBy!, $from: String, $to: String)
+@mcpTool(name: "inventory_spending", description: "What the owner's items cost, grouped by CATEGORY or YEAR: item prices less refunds (shipping is not counted), one total per currency, never converted (report them as given: '412300.00 HUF + 245.00 EUR'). `from` and `to` (YYYY-MM-DD) take the items that arrived on those days.") {
+  itemSpending(groupBy: $groupBy, from: $from, to: $to) {
+    category { name } year itemCount
+    totals { amount currency }
+  }
+}
+
+query InventoryCategories
+@mcpTool(name: "inventory_categories", description: "The owner's item categories with how many items each has, and the locations in use (where things are) with how many items in use are there, the most used first. Use these spellings when adding items.") {
+  itemCategories { id name itemCount inUseCount }
+  itemLocations { name itemCount }
+}
+
+mutation InventoryDelete($id: ID!)
+@mcpTool(name: "inventory_delete", description: "Deletes an item added by mistake (restorable for 30 days in the admin app, then purged). An item the owner no longer has is not deleted: inventory_mark_gone.", confirm: "always") {
+  deleteItem(id: $id) {
+    item { id name deletedAt }
     userErrors { path code message }
   }
 }

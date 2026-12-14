@@ -84,8 +84,9 @@ final class InventoryContext implements Context
     #[Then('it is refused with :code')]
     public function refused(string $code): void
     {
-        Assert::isInstanceOf($this->last->value, InvalidInput::class, 'Not refused: ' . get_debug_type($this->last->value));
-        Assert::same($this->last->value->code, $code, $this->last->value->message);
+        $value = $this->last->value;
+        Assert::isInstanceOf($value, InvalidInput::class, 'Not refused: ' . get_debug_type($value));
+        Assert::same($value->code, $code, $value->message);
     }
 
     #[Then('it is refused at :path with :code')]
@@ -194,7 +195,10 @@ final class InventoryContext implements Context
     /** The names of a page's items, as the scenarios write them: `Pedals, Chain`, or nothing. */
     public static function names(ItemPage $page): string
     {
-        return implode(', ', array_map(static fn (ItemView $v): string => $v->item->facts->name->asString(), $page->items));
+        return implode(', ', array_map(
+            static fn (ItemView $v): string => $v->item->facts->name->asString(),
+            $page->items,
+        ));
     }
 
     /**
@@ -206,7 +210,7 @@ final class InventoryContext implements Context
     {
         $fields = [];
         foreach ($table->getRows() as $row) {
-            $fields[trim((string) ($row[0] ?? ''))] = trim((string) ($row[1] ?? ''));
+            $fields[trim($row[0] ?? '')] = trim($row[1] ?? '');
         }
 
         return $fields;
@@ -240,7 +244,7 @@ final class InventoryContext implements Context
         if (($row['status'] ?? '') !== '') {
             $gone = $this->pipelines->run(
                 MarkItemGone::class,
-                new Going($item->id, $row['status'], null, Rows::money(($row['amount'] ?? '') === '' ? null : $row['amount'])),
+                new Going($item->id, $row['status'], null, Rows::money(($row['amount'] ?? '') ?: null)),
             );
             Assert::isInstanceOf($gone, Item::class, 'Not gone: ' . var_export($gone, true));
         }

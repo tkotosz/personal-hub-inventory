@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Tests\Application;
 
+use App\Application\ListCategories\Data\Categories;
+use App\Application\ListCategories\Data\CategoriesQuery;
+use App\Application\ListCategories\ListCategories;
 use App\Application\ListItems\Data\ItemsQuery;
 use App\Application\ListItems\ListItems;
 use App\Application\ListLocations\Data\Locations;
 use App\Application\ListLocations\Data\LocationsQuery;
 use App\Application\ListLocations\ListLocations;
-use App\Application\ListCategories\Data\Categories;
-use App\Application\ListCategories\Data\CategoriesQuery;
-use App\Application\ListCategories\ListCategories;
 use App\Application\ShowDeadlines\Data\Deadlines;
 use App\Application\ShowDeadlines\Data\DeadlinesQuery;
 use App\Application\ShowDeadlines\ShowDeadlines;

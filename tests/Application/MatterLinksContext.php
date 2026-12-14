@@ -76,6 +76,7 @@ final class MatterLinksContext implements Context
         $view = $this->pipelines->run(ShowItem::class, new ItemQuery($this->last->item($name)));
         Assert::isInstanceOf($view, ItemView::class);
         $titles = array_flip($this->last->matters);
-        Assert::same(implode(', ', array_map(static fn (string $id): string => $titles[$id] ?? $id, $view->matterIds)), $matters);
+        $linked = array_map(static fn (string $id): string => $titles[$id] ?? $id, $view->matterIds);
+        Assert::same(implode(', ', $linked), $matters);
     }
 }

@@ -19,6 +19,7 @@ use Behat\Behat\Context\Context;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
+use LogicException;
 use Turnout\Pipelines;
 use Webmozart\Assert\Assert;
 
@@ -70,9 +71,7 @@ final class CategoriesContext implements Context
                 return $count->category->id;
             }
         }
-        Assert::true(false, "No category $name");
-
-        return '';
+        throw new LogicException("No category $name");
     }
 
     /** @return list<CategoryCount> */

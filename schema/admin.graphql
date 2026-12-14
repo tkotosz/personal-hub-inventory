@@ -1,19 +1,169 @@
-extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@shareable"])
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable"])
 
 "Point in time, UTC, ISO 8601 with milliseconds."
 scalar DateTime
 
-"A note: the example of a service made from the inventory (replace it with the service's own data)."
-type InventoryNote {
+"""
+Something the owner has or had (sports gear, appliances, electronics, tools): what it is, when
+and where it was bought, what it cost, until when the warranty runs, where it is, and its
+papers. Days are YYYY-MM-DD in the owner's time zone.
+"""
+type Item @key(fields: "id") {
   id: ID!
-  text: String!
+  "What the owner calls it: Frame bag, Dishwasher."
+  name: String!
+  brand: String
+  model: String
+  "One line: size, color, capacity."
+  details: String
+  serialNumber: String
+  "How many (3 pairs of socks); the price is what all of them cost."
+  quantity: Int!
+  category: ItemCategory
+  "Where it is: home, garage, the bikepacking box."
+  location: String
+  acquired: ItemAcquired!
+  "The day it arrived: YYYY-MM-DD, or only YYYY-MM or YYYY."
+  acquiredOn: String
+  "Its line on the order; shipping stays on the purchase's total."
+  price: InventoryMoney
+  warrantyUntil: String
+  warrantyNote: String
+  "The last day it can be sent back."
+  returnBy: String
+  status: ItemStatus!
+  "The day it went (for a status other than IN_USE)."
+  goneOn: String
+  "The refund of a return, or what a sale brought."
+  goneAmount: InventoryMoney
+  purchase: Purchase
+  "Its first photo."
+  picture: InventoryFile
+  "Its notes, links and files, newest first."
+  entries: [ItemEntry!]!
+  "Its purchase's files (the invoice), shared by the purchase's items."
+  purchaseFiles: [InventoryFile!]!
+  "The matters it is linked to (a matter deleted in matters has no matter)."
+  matterLinks: [ItemMatterLink!]!
+  "When its next warranty or return reminder goes out."
+  nextReminderAt: DateTime
   createdAt: DateTime!
-  "When the service's own event consumer handled the note's inventory.note.created event; null until then."
-  acknowledgedAt: DateTime
+  updatedAt: DateTime!
+  deletedAt: DateTime
 }
 
-type InventoryNoteConnection {
-  nodes: [InventoryNote!]!
+"A matter of the matters service, with the items linked to it."
+type Matter @key(fields: "id") {
+  id: ID!
+  "The items (not deleted) linked to the matter, by name."
+  items: [Item!]!
+}
+
+type ItemMatterLink {
+  matterId: ID!
+  matter: Matter
+}
+
+"One order: a shop, a day, often several items, shipping on top."
+type Purchase @key(fields: "id") {
+  id: ID!
+  shop: String!
+  "Who sold it, when not the shop itself (a marketplace partner): a warranty claim goes to them."
+  seller: String
+  orderNumber: String
+  orderedOn: String!
+  "What was paid in all, shipping and fees included."
+  total: InventoryMoney
+  "The order in the shop's account."
+  orderLink: String
+  "Its papers (the invoice), oldest first."
+  files: [InventoryFile!]!
+  "Its items (not deleted; in use and gone)."
+  items: [Item!]!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+"An amount: a decimal with two places (412300.00) and an ISO 4217 currency. Never converted."
+type InventoryMoney {
+  amount: String!
+  currency: String!
+}
+
+type ItemCategory {
+  id: ID!
+  name: String!
+  "Items in it, not deleted (in use and gone)."
+  itemCount: Int!
+  inUseCount: Int!
+}
+
+type ItemLocation {
+  name: String!
+  "Items in use there."
+  itemCount: Int!
+}
+
+enum ItemAcquired { BOUGHT GIFT OTHER }
+enum ItemStatus { IN_USE RETURNED SOLD GIVEN_AWAY THROWN_OUT LOST BROKEN }
+enum ItemStatusFilter { IN_USE GONE ANY }
+enum ItemEntryKind { NOTE LINK FILE }
+enum ItemFileRole { RECEIPT WARRANTY MANUAL PHOTO OTHER }
+enum ItemDeadlineKind { WARRANTY RETURN }
+enum ItemSpendingGroupBy { CATEGORY YEAR }
+
+"A file kept by the files service (open it at /ids/<fileId>), and what it is to the item or purchase."
+type InventoryFile {
+  "The record's id here (to remove it)."
+  id: ID!
+  fileId: ID!
+  path: String!
+  name: String!
+  mediaType: String
+  size: Int
+  role: ItemFileRole!
+  createdAt: DateTime!
+}
+
+type ItemEntry {
+  id: ID!
+  kind: ItemEntryKind!
+  createdAt: DateTime!
+  "A note's text."
+  text: String
+  "A link's address and title."
+  url: String
+  title: String
+  "A file's."
+  file: InventoryFile
+}
+
+"An item in use whose warranty runs out or whose return window closes soon."
+type ItemDeadline {
+  kind: ItemDeadlineKind!
+  date: String!
+  daysLeft: Int!
+  item: Item!
+}
+
+"What one category's or one year's items cost, one total per currency (never converted)."
+type ItemSpendingGroup {
+  "Null: items without a category (grouped by category)."
+  category: ItemCategory
+  "Null: items without a day (grouped by year)."
+  year: Int
+  totals: [InventoryMoney!]!
+  itemCount: Int!
+}
+
+type ItemConnection {
+  nodes: [Item!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PurchaseConnection {
+  nodes: [Purchase!]!
   pageInfo: PageInfo!
   totalCount: Int!
 }
@@ -29,22 +179,251 @@ type UserError @shareable {
   message: String!
 }
 
-type InventoryNotePayload {
-  note: InventoryNote
+type ItemPayload {
+  item: Item
   userErrors: [UserError!]!
 }
 
-input CreateInventoryNoteInput {
-  "1 to 500 characters, not only spaces."
+type PurchasePayload {
+  purchase: Purchase
+  userErrors: [UserError!]!
+}
+
+type ItemEntryPayload {
+  entry: ItemEntry
+  item: Item
+  userErrors: [UserError!]!
+}
+
+type RemoveItemEntryPayload {
+  removedEntryId: ID
+  item: Item
+  userErrors: [UserError!]!
+}
+
+type PurchaseFilePayload {
+  file: InventoryFile
+  purchase: Purchase
+  userErrors: [UserError!]!
+}
+
+type ItemCategoryPayload {
+  category: ItemCategory
+  userErrors: [UserError!]!
+}
+
+"An amount: 24.99 or 412300 (spaces and a decimal comma allowed, at most two decimals); the owner's currency (HUF) unless given."
+input InventoryMoneyInput {
+  amount: String!
+  currency: String
+}
+
+input ItemFilter {
+  categoryId: ID
+  "IN_USE by default."
+  status: ItemStatusFilter = IN_USE
+  "Case and accents ignored."
+  location: String
+  "Every word, in the name, brand, model, details, serial number, purchase, category, location, notes, link titles, file names; case and accents ignored."
+  query: String
+}
+
+input PurchaseFilter {
+  shop: String
+  "Every word, in the shop, seller, order number and items' names."
+  query: String
+}
+
+input CreateItemInput {
+  "1 to 200 characters."
+  name: String!
+  brand: String
+  model: String
+  details: String
+  serialNumber: String
+  "1 by default."
+  quantity: Int
+  "A category's name: the one of that name (case and accents ignored), or a new one."
+  category: String
+  location: String
+  "BOUGHT by default."
+  acquired: ItemAcquired
+  "YYYY-MM-DD, YYYY-MM or YYYY; by default the purchase's day."
+  acquiredOn: String
+  price: InventoryMoneyInput
+  "YYYY-MM-DD; or warrantyMonths from acquiredOn."
+  warrantyUntil: String
+  warrantyMonths: Int
+  warrantyNote: String
+  returnBy: String
+  purchaseId: ID
+  "Matters (ids in matters) to link it to."
+  matterIds: [ID!]
+}
+
+"An item of a new purchase: as CreateItemInput, the purchase given by it."
+input PurchaseItemInput {
+  name: String!
+  brand: String
+  model: String
+  details: String
+  serialNumber: String
+  quantity: Int
+  category: String
+  location: String
+  acquired: ItemAcquired
+  acquiredOn: String
+  price: InventoryMoneyInput
+  warrantyUntil: String
+  warrantyMonths: Int
+  warrantyNote: String
+  returnBy: String
+}
+
+"The fields to change; those left out stay, those given null are cleared."
+input UpdateItemInput {
+  name: String
+  brand: String
+  model: String
+  details: String
+  serialNumber: String
+  quantity: Int
+  category: String
+  location: String
+  acquired: ItemAcquired
+  acquiredOn: String
+  price: InventoryMoneyInput
+  warrantyUntil: String
+  warrantyMonths: Int
+  warrantyNote: String
+  returnBy: String
+  purchaseId: ID
+}
+
+input CreatePurchaseInput {
+  shop: String!
+  seller: String
+  orderNumber: String
+  "YYYY-MM-DD."
+  orderedOn: String!
+  total: InventoryMoneyInput
+  "An http or https address."
+  orderLink: String
+  "Its items, at most 100."
+  items: [PurchaseItemInput!]
+  "Matters (ids in matters) to link every item to."
+  matterIds: [ID!]
+}
+
+"The fields to change; those left out stay, those given null are cleared."
+input UpdatePurchaseInput {
+  shop: String
+  seller: String
+  orderNumber: String
+  orderedOn: String
+  total: InventoryMoneyInput
+  orderLink: String
+}
+
+"A file already in the files service (an upload's answer gives the rest), recorded where it is."
+input AddPurchaseFileInput {
+  purchaseId: ID!
+  fileId: ID!
+  path: String!
+  name: String!
+  mediaType: String
+  size: Int
+  role: ItemFileRole = RECEIPT
+}
+
+input AddItemFileInput {
+  itemId: ID!
+  fileId: ID!
+  path: String!
+  name: String!
+  mediaType: String
+  size: Int
+  role: ItemFileRole = OTHER
+}
+
+input AddItemNoteInput {
+  itemId: ID!
   text: String!
 }
 
+input AddItemLinkInput {
+  itemId: ID!
+  url: String!
+  title: String
+}
+
+input MarkItemGoneInput {
+  itemId: ID!
+  "Anything but IN_USE."
+  status: ItemStatus!
+  "YYYY-MM-DD; today by default."
+  on: String
+  "The refund of a return, or what a sale brought."
+  amount: InventoryMoneyInput
+}
+
+input ItemMatterInput {
+  itemId: ID!
+  matterId: ID!
+}
+
+input CreateItemCategoryInput {
+  name: String!
+}
+
+input RenameItemCategoryInput {
+  name: String!
+}
+
 type Query {
-  "Newest first."
-  inventoryNotes(first: Int = 20, after: String): InventoryNoteConnection!
+  "An item (a deleted one too, to restore it)."
+  item(id: ID!): Item
+  "Items the filter takes (in use by default), the latest arrived first."
+  items(filter: ItemFilter, first: Int = 20, after: String): ItemConnection!
+  "The deleted items (restorable for 30 days), the latest deleted first."
+  deletedItems(first: Int = 20, after: String): ItemConnection!
+  purchase(id: ID!): Purchase
+  "Purchases, the latest ordered first."
+  purchases(filter: PurchaseFilter, first: Int = 20, after: String): PurchaseConnection!
+  "The owner's categories, by name."
+  itemCategories: [ItemCategory!]!
+  "The locations of the items in use, the most used first."
+  itemLocations: [ItemLocation!]!
+  "Items in use whose warranty runs out or whose return window closes from today to within the days (0 to 3660), the soonest first."
+  warrantiesEnding(withinDays: Int = 60): [ItemDeadline!]!
+  "Item prices less refunds, by category or by year, per currency; from and to (YYYY-MM-DD) take the items of those days."
+  itemSpending(groupBy: ItemSpendingGroupBy!, from: String, to: String): [ItemSpendingGroup!]!
 }
 
 type Mutation {
-  "Writes a note and announces it (inventory.note.created)."
-  createInventoryNote(input: CreateInventoryNoteInput!): InventoryNotePayload!
+  "A purchase with its items in one go, each linked to the matters given."
+  createPurchase(input: CreatePurchaseInput!): PurchasePayload!
+  updatePurchase(id: ID!, input: UpdatePurchaseInput!): PurchasePayload!
+  addPurchaseFile(input: AddPurchaseFileInput!): PurchaseFilePayload!
+  "Takes a file's record off its purchase (the file stays in the files service)."
+  removePurchaseFile(id: ID!): PurchasePayload!
+  "Removes a purchase for good; its items stay, without it."
+  deletePurchase(id: ID!): PurchasePayload!
+  createItem(input: CreateItemInput!): ItemPayload!
+  updateItem(id: ID!, input: UpdateItemInput!): ItemPayload!
+  markItemGone(input: MarkItemGoneInput!): ItemPayload!
+  markItemInUse(id: ID!): ItemPayload!
+  addItemNote(input: AddItemNoteInput!): ItemEntryPayload!
+  addItemLink(input: AddItemLinkInput!): ItemEntryPayload!
+  addItemFile(input: AddItemFileInput!): ItemEntryPayload!
+  removeItemEntry(id: ID!): RemoveItemEntryPayload!
+  linkItemMatter(input: ItemMatterInput!): ItemPayload!
+  unlinkItemMatter(input: ItemMatterInput!): ItemPayload!
+  createItemCategory(input: CreateItemCategoryInput!): ItemCategoryPayload!
+  renameItemCategory(id: ID!, input: RenameItemCategoryInput!): ItemCategoryPayload!
+  "Deletes an empty category."
+  deleteItemCategory(id: ID!): ItemCategoryPayload!
+  "Deletes an item (a mistake; gone is not deleted): restorable for 30 days, then purged."
+  deleteItem(id: ID!): ItemPayload!
+  restoreItem(id: ID!): ItemPayload!
 }

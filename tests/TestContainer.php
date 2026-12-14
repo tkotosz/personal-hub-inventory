@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests;
 
+use App\Domain\Ids;
 use App\Domain\Inventory;
 use App\Infrastructure\InMemory\InMemoryInventory;
 use App\Tests\Support\SequenceIds;
 use App\Tests\Support\TestClock;
-use App\Domain\Ids;
 use DateTimeZone;
 use PDO;
 use Psr\Clock\ClockInterface;

@@ -22,7 +22,11 @@ final readonly class Line
             return null;
         }
         if (mb_strlen($text) > $max || str_contains($text, "\n") || str_contains($text, "\r")) {
-            return new InvalidInput('INVALID_TEXT', ['input', $field], "$field is one line of at most $max characters.");
+            return new InvalidInput(
+                'INVALID_TEXT',
+                ['input', $field],
+                "$field is one line of at most $max characters.",
+            );
         }
 
         return $text;

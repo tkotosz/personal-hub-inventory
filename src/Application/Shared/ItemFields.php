@@ -144,7 +144,9 @@ final readonly class ItemFields
         if ($input->currency !== null && trim($input->currency) !== '') {
             $currency = Currency::from($input->currency);
             if ($currency instanceof InvalidInput) {
-                return new InvalidInput($currency->code, [...array_slice($path, 0, -1), 'currency'], $currency->message);
+                $field = [...array_slice($path, 0, -1), 'currency'];
+
+                return new InvalidInput($currency->code, $field, $currency->message);
             }
         }
 
@@ -167,7 +169,11 @@ final readonly class ItemFields
             return self::day($input->warrantyUntil, 'warrantyUntil');
         }
         if ($input->warrantyMonths < 1 || $input->warrantyMonths > 1200) {
-            return new InvalidInput('INVALID_WARRANTY', ['input', 'warrantyMonths'], 'Months are a whole number from 1.');
+            return new InvalidInput(
+                'INVALID_WARRANTY',
+                ['input', 'warrantyMonths'],
+                'Months are a whole number from 1.',
+            );
         }
         $from = $acquiredOn?->day();
         if ($from === null) {

@@ -9,6 +9,9 @@ x-logging: &logging
 x-environment: &environment
   APP_ENV: prod
   SERVICE_NAME: inventory
+  # Days and reminders are the owner's local ones; an amount without a currency is in the owner's.
+  INVENTORY_TIME_ZONE: ${INVENTORY_TIME_ZONE:-Europe/Budapest}
+  INVENTORY_CURRENCY: ${INVENTORY_CURRENCY:-HUF}
   # From the platform's bin/add-service (written into .env.docker).
   DATABASE_URL: ${DATABASE_URL}
   MESSAGE_BROKER_URL: ${MESSAGE_BROKER_URL}
@@ -47,11 +50,13 @@ services:
       personal-hub.metrics: "8080"
       # The events it publishes and the patterns its queue is bound to (personal-hub
       # contract/labels.md; contract-verify compares the second with the broker's bindings,
-      # src/Presentation/Events/Subscriptions.php). An outside service it talks to directly would
-      # go in personal-hub.external (ids from contract/labels.md); the inventory talks to none.
-      personal-hub.events.publishes: inventory.note.created
-      personal-hub.events.consumes: inventory.note.created
-      personal-hub.description: The template of personal-hub services built with Turnout
+      # src/Presentation/Events/Subscriptions.php): its items' and purchases' changes,
+      # notifications for the notifier, search documents for search, and search's reindex
+      # requests. It talks to no outside service (files are uploaded by the admin app, not
+      # through it).
+      personal-hub.events.publishes: inventory.item.*, inventory.purchase.*, inventory.notification.requested, inventory.searchDocument.*, inventory.searchReindex.completed
+      personal-hub.events.consumes: search.reindex.requested
+      personal-hub.description: "What the owner has: items, purchases, warranties, receipts"
     depends_on:
       inventory-migrate: { condition: service_completed_successfully }
     tmpfs: [/tmp]
@@ -70,20 +75,6 @@ services:
     depends_on:
       inventory-migrate: { condition: service_completed_successfully }
     tmpfs: [/tmp]
-    logging: *logging
-
-  # One-off: tests and static analysis against the mounted source (make test / make lint).
-  inventory-dev:
-    build: { context: ., target: dev }
-    image: personal-hub/inventory-dev
-    profiles: [tools]
-    user: ${HOST_UID:-1000}:${HOST_GID:-1000}
-    environment:
-      <<: *environment
-      APP_ENV: test
-      COMPOSER_HOME: /tmp/composer
-    volumes:
-      - .:/app
     logging: *logging
 
 networks:

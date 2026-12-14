@@ -17,7 +17,7 @@ use Turnout\Pipeline\Pipeline;
 /**
  * GET /metrics (personal-hub contract): Prometheus text, metric names `inventory_…`, read from the
  * database at each scrape: the events waiting in the outbox (an outbox that does not drain means
- * the worker or the broker is down; the platform's alert reads it) and the example's notes.
+ * the worker or the broker is down; the platform's alert reads it) and the items in use.
  */
 final readonly class MetricsEndpoint
 {
@@ -41,13 +41,13 @@ final readonly class MetricsEndpoint
             '# HELP inventory_outbox_pending Events recorded and not yet sent to the broker.',
             '# TYPE inventory_outbox_pending gauge',
             'inventory_outbox_pending ' . $this->count('outbox'),
-            '# HELP inventory_notes_total Notes kept.',
-            '# TYPE inventory_notes_total gauge',
-            'inventory_notes_total ' . $this->count('notes'),
+            '# HELP inventory_items_in_use Items in use (not gone, not deleted).',
+            '# TYPE inventory_items_in_use gauge',
+            'inventory_items_in_use ' . $this->count("items WHERE status = 'IN_USE' AND deleted_at IS NULL"),
         ]) . "\n";
     }
 
-    /** @param 'outbox'|'notes' $table */
+    /** @param 'outbox'|"items WHERE status = 'IN_USE' AND deleted_at IS NULL" $table */
     private function count(string $table): int
     {
         $count = $this->pdo->query("SELECT COUNT(*) FROM $table");
