@@ -16,8 +16,9 @@ a search document for personal-hub's search.
   items by category, status, location and words, deleted items, purchases, categories, locations,
   warranties ending, spending by category or year (per currency, never converted); creating
   purchases with their items, changing, marking gone, notes, links, files, links to matters,
-  categories, deleting and restoring. It also adds `items` to matters' `Matter` entity: the
-  gateway answers `matter { title items { name } }` from both services.
+  categories, deleting and restoring. It also adds `inventoryItems` to matters' `Matter` entity
+  (matters' own `items` is its timeline): the gateway answers
+  `matter { title inventoryItems { name } }` from both services.
 - **Events** (CloudEvents through the outbox): `inventory.item.*`, `inventory.purchase.*`,
   `inventory.notification.requested` (contract/notifications.md), `inventory.searchDocument.*`
   and `inventory.searchReindex.completed` (contract/search.md); it consumes

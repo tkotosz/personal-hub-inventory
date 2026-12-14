@@ -81,7 +81,8 @@ use function Safe\file_get_contents;
  * The admin GraphQL subgraph (`schema/admin.graphql`, a Federation v2 subgraph): each field that
  * needs one resolved by running a use case. Expected problems come back as `userErrors`; a store
  * that is down (a `BrokenPipe`) is a GraphQL error, as the conventions say. Besides its own
- * entities (`Item`, `Purchase`) it answers for matters' `Matter`: the items linked to it.
+ * entities (`Item`, `Purchase`) it answers for matters' `Matter`: the items linked to it
+ * (`inventoryItems`).
  */
 final class AdminSubgraph
 {

@@ -52,11 +52,14 @@ type Item @key(fields: "id") {
   deletedAt: DateTime
 }
 
-"A matter of the matters service, with the items linked to it."
+"""
+A matter of the matters service, with the items linked to it. Named inventoryItems: matters'
+own Matter.items is its timeline.
+"""
 type Matter @key(fields: "id") {
   id: ID!
   "The items (not deleted) linked to the matter, by name."
-  items: [Item!]!
+  inventoryItems: [Item!]!
 }
 
 type ItemMatterLink {

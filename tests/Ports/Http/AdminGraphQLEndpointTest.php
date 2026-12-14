@@ -135,13 +135,13 @@ final class AdminGraphQLEndpointTest extends TestCase
         $items = StandIn::giving(new MatterItems([]));
 
         $answer = self::send(self::query(
-            'query($r: [_Any!]!) { _entities(representations: $r) { ... on Matter { id items { id } } } }',
+            'query($r: [_Any!]!) { _entities(representations: $r) { ... on Matter { id inventoryItems { id } } } }',
             ['r' => [['__typename' => 'Matter', 'id' => '0193aaaa-0000-7000-8000-000000000001']]],
         ), [ItemsOfMatter::class => $items]);
 
         self::assertEquals(new MatterItemsQuery('0193aaaa-0000-7000-8000-000000000001'), $items->received());
         self::assertSame(
-            ['data' => ['_entities' => [['id' => '0193aaaa-0000-7000-8000-000000000001', 'items' => []]]]],
+            ['data' => ['_entities' => [['id' => '0193aaaa-0000-7000-8000-000000000001', 'inventoryItems' => []]]]],
             Responses::json($answer),
         );
     }

@@ -109,7 +109,7 @@ final class Shapes
     {
         return [
             'id' => $id,
-            'items' => function () use ($id): array {
+            'inventoryItems' => function () use ($id): array {
                 $items = $this->pipelines->run(ItemsOfMatter::class, new MatterItemsQuery($id));
                 if ($items instanceof BrokenPipe) {
                     throw new RuntimeException("The matter's items could not be read", 0, $items->exception);

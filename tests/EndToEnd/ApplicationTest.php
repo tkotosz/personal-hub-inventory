@@ -127,7 +127,7 @@ final class ApplicationTest extends TestCase
 
         $answer = self::query(
             $kernel,
-            'query($r: [_Any!]!) { _entities(representations: $r) { ... on Matter { id items { name } } } }',
+            'query($r: [_Any!]!) { _entities(representations: $r) { ... on Matter { id inventoryItems { name } } } }',
             ['r' => [
                 ['__typename' => 'Matter', 'id' => self::MATTER],
                 ['__typename' => 'Matter', 'id' => '0193aaaa-0000-7000-8000-000000000099'],
@@ -135,8 +135,8 @@ final class ApplicationTest extends TestCase
         );
 
         self::assertSame(['data' => ['_entities' => [
-            ['id' => self::MATTER, 'items' => [['name' => 'Dishwasher']]],
-            ['id' => '0193aaaa-0000-7000-8000-000000000099', 'items' => []],
+            ['id' => self::MATTER, 'inventoryItems' => [['name' => 'Dishwasher']]],
+            ['id' => '0193aaaa-0000-7000-8000-000000000099', 'inventoryItems' => []],
         ]]], Responses::json($answer));
     }
 
