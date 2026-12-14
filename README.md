@@ -52,6 +52,20 @@ The standalone checks use the Compose project `personal-hub-inventory-dev` and p
 `127.0.0.1:58901`. In personal-hub, `make contract-verify` checks the running service with the
 others.
 
+## Deploying
+
+`make deploy` deploys the latest commit on GitHub's `main` to the server, as activities does: it
+waits for that commit's image on Docker Hub (GitHub Actions builds `tkotosz/personal-hub-inventory:<commit>`
+on every push to main, and the deploy starts the build when the commit has none, as after a
+Dependabot auto-merge), creates the service's database, broker user and service token on the
+first deploy (`bin/add-service`), copies `compose.yaml` to `/opt/services/inventory/`, starts it on the
+platform's network and composes the gateways' schemas. It reads the server's address and the
+deploy key from personal-hub's `.env.production` (`PLATFORM_DIR`, default `../personal-hub`) and
+needs `gh` logged in. `DRY_RUN=1 bin/deploy` prints what would run on the server instead.
+
+The settings are in `/opt/services/inventory/.env` on the server: `DATABASE_URL`,
+`MESSAGE_BROKER_URL` and `SERVICE_TOKEN`, written by the platform's `bin/add-service`.
+
 ## Made from the starter
 
 Made from `personal-hub-turnout-starter` (`bin/rename inventory`), the example replaced.
