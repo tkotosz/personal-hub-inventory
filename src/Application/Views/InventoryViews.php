@@ -362,12 +362,20 @@ final readonly class InventoryViews
             return $items;
         }
         $entries = $this->inventory->entriesOf(array_map(static fn (Item $i): string => $i->id, $items));
+        $categories = [];
+        foreach ($this->inventory->categories() as $category) {
+            $categories[$category->id] = $category;
+        }
+        $purchases = [];
+        foreach ($this->inventory->purchases() as $purchase) {
+            $purchases[$purchase->id] = $purchase;
+        }
         $found = [];
         foreach ($items as $item) {
             $words = SearchDocument::of(
                 $item,
-                $item->categoryId === null ? null : $this->inventory->category($item->categoryId),
-                $item->purchaseId === null ? null : $this->inventory->purchase($item->purchaseId),
+                $item->categoryId === null ? null : ($categories[$item->categoryId] ?? null),
+                $item->purchaseId === null ? null : ($purchases[$item->purchaseId] ?? null),
                 $entries[$item->id] ?? [],
                 $this->clock->zone,
             )->allWords();
