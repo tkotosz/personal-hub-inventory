@@ -6,6 +6,10 @@ x-logging: &logging
   driver: json-file
   options: { max-size: 10m, max-file: "3" }
 
+# The runs where something broke, kept to replay (README "Failed runs"): every container of the
+# service writes them to the same volume, which lasts across deploys.
+x-traces: &traces inventory-traces:/app/var/traces
+
 x-environment: &environment
   APP_ENV: prod
   SERVICE_NAME: inventory
@@ -34,6 +38,7 @@ services:
     healthcheck: { disable: true }
     # Scratch space in memory (personal-hub contract: temporary files).
     tmpfs: [/tmp]
+    volumes: [*traces]
     logging: *logging
 
   inventory:
@@ -57,9 +62,12 @@ services:
       personal-hub.events.publishes: inventory.item.*, inventory.purchase.*, inventory.notification.requested, inventory.searchDocument.*, inventory.searchReindex.completed
       personal-hub.events.consumes: search.reindex.requested
       personal-hub.description: "What the owner has: items, purchases, warranties, receipts"
+      # Its volumes besides inventory-cache (personal-hub contract: temporary files).
+      personal-hub.writable-volumes: inventory-traces
     depends_on:
       inventory-migrate: { condition: service_completed_successfully }
     tmpfs: [/tmp]
+    volumes: [*traces]
     logging: *logging
 
   # Sends outbox events to the broker, consumes the events it listens to, runs scheduled jobs.
@@ -75,7 +83,11 @@ services:
     depends_on:
       inventory-migrate: { condition: service_completed_successfully }
     tmpfs: [/tmp]
+    volumes: [*traces]
     logging: *logging
+
+volumes:
+  inventory-traces:
 
 networks:
   default:

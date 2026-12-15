@@ -52,6 +52,31 @@ The standalone checks use the Compose project `personal-hub-inventory-dev` and p
 `127.0.0.1:58901`. In personal-hub, `make contract-verify` checks the running service with the
 others.
 
+## Failed runs
+
+A run where a step threw (a request, a command, a use case run from a resolver, the event handler
+or the worker) is kept as a file in `var/traces/`, on the volume `inventory-traces`
+(`compose.yaml`; it lasts across deploys, in `/opt/services/inventory` on the server too). Only the
+failed runs, without values (requests and data may be personal): what ran, on which rail, how
+long, and what threw where. At most 200 a pipeline, the oldest removed first. The tests keep none.
+
+The log line of a step that threw names its run (`runId` beside `traceId`); so does its span in
+the monitoring (`turnout.run_id`): every run and each of its stages is a span
+(`tkotosz/turnout-opentelemetry`), nested in the request's or the event's span. The run's file is
+`var/traces/<pipeline>/<runId>.json`, its pipeline's document in `var/traces/_pipelines/`.
+
+To replay one, copy the pipeline's folder and `_pipelines/` from the server (personal-hub's
+`bin/run-fetch <service> <run id>` copies them into its `var/runs/<service>/`), then, here, on
+the host:
+
+```sh
+vendor/bin/turnout view --traces ../personal-hub/var/runs/inventory   # on boards, in the browser
+vendor/bin/turnout run <run id> --traces ../personal-hub/var/runs/inventory   # as text
+```
+
+Locally (`make up`) the runs stay in the local volume: `docker compose --env-file .env.docker exec
+inventory vendor/bin/turnout runs --failed`.
+
 ## Deploying
 
 `make deploy` deploys the latest commit on GitHub's `main` to the server, as activities does: it
@@ -79,4 +104,5 @@ ways in: `src/Presentation/Http/`, `src/Presentation/Cli/` (`db:migrate`, `worke
 feature per part), `tests/Unit/` (money, partial dates, reminders, an update's fields),
 `tests/Ports/` (GraphQL and the events' way in), `tests/Contract/` (the store, in memory and
 PostgreSQL, search documents included), `tests/EndToEnd/` (the contract's endpoints, GraphQL,
-matters' entity, the tool file against the schema).
+matters' entity, the tool file against the schema); the layers and the conventions in
+`tests/Architecture/`.
