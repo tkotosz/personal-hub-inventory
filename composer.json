@@ -3,12 +3,6 @@
     "description": "What the owner has: items, purchases, warranties; a personal-hub service built with Turnout",
     "type": "project",
     "license": "MIT",
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/tkotosz/turnout-opentelemetry"
-        }
-    ],
     "require": {
         "php": ">=8.4",
         "ext-amqp": "*",
