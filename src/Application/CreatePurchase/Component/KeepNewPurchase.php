@@ -8,7 +8,6 @@ use App\Application\CreatePurchase\Data\NewPurchase;
 use App\Application\Shared\CategoryByName;
 use App\Application\Shared\DefaultCurrency;
 use App\Application\Shared\ItemFields;
-use App\Application\Shared\MatterIds;
 use App\Application\Shared\OwnerClock;
 use App\Application\Shared\PurchaseFields;
 use App\Domain\Ids;
@@ -20,7 +19,7 @@ use App\Domain\Purchase;
 /**
  * The purchase and its items made (each item's day by default the order's day; a refused item
  * names its place: `input.items.<n>.<field>`), their categories found or made, then kept in one
- * go with the links to the matters and announced (`inventory.purchase.created`, each
+ * go and announced (`inventory.purchase.created`, each
  * `inventory.item.created`). The store can be down: that throws.
  */
 final readonly class KeepNewPurchase
@@ -44,10 +43,6 @@ final readonly class KeepNewPurchase
         }
         if (count($new->items) > self::MAX_ITEMS) {
             return new InvalidInput('TOO_MANY_ITEMS', ['input', 'items'], 'At most 100 items in one purchase.');
-        }
-        $matterIds = MatterIds::read($new->matterIds);
-        if ($matterIds instanceof InvalidInput) {
-            return $matterIds;
         }
         $read = [];
         foreach ($new->items as $index => $input) {
@@ -73,7 +68,7 @@ final readonly class KeepNewPurchase
                 $now,
             );
         }
-        $this->inventory->addPurchase($purchase, $items, $matterIds);
+        $this->inventory->addPurchase($purchase, $items);
 
         return $purchase;
     }

@@ -12,7 +12,7 @@ use App\Domain\NotFound;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\Pipeline;
 
-/** The use case: an item added (to a purchase, linked to matters), its category found or made, kept and announced. */
+/** The use case: an item added (to a purchase, or on its own), its category found or made, kept and announced. */
 final readonly class CreateItem
 {
     /** @return Pipeline<NewItem, Item, InvalidInput|NotFound|BrokenPipe> */

@@ -6,9 +6,6 @@ namespace App\Tests\Ports\Http;
 
 use App\Application\CreatePurchase\CreatePurchase;
 use App\Application\CreatePurchase\Data\NewPurchase;
-use App\Application\ItemsOfMatter\Data\MatterItems;
-use App\Application\ItemsOfMatter\Data\MatterItemsQuery;
-use App\Application\ItemsOfMatter\ItemsOfMatter;
 use App\Application\ListItems\Data\ItemsQuery;
 use App\Application\ListItems\ListItems;
 use App\Application\MarkItemGone\Data\Going;
@@ -52,7 +49,7 @@ final class AdminGraphQLEndpointTest extends TestCase
 
         $answer = self::send(self::query(
             'mutation { createPurchase(input: { shop: "bike-shop.example", orderedOn: "2026-12-02", '
-            . 'total: { amount: "52 480" }, matterIds: ["0193aaaa-0000-7000-8000-000000000001"], '
+            . 'total: { amount: "52 480" }, '
             . 'items: [{ name: "Pedals", quantity: 2, price: { amount: "34.99", currency: "EUR" }, '
             . 'warrantyMonths: 24 }] }) '
             . '{ purchase { id } userErrors { path code message } } }',
@@ -61,7 +58,6 @@ final class AdminGraphQLEndpointTest extends TestCase
         self::assertEquals(new NewPurchase(
             new PurchaseInput('bike-shop.example', null, null, '2026-12-02', new MoneyInput('52 480')),
             [new ItemInput('Pedals', quantity: 2, price: new MoneyInput('34.99', 'EUR'), warrantyMonths: 24)],
-            ['0193aaaa-0000-7000-8000-000000000001'],
         ), $create->received());
         self::assertSame(['data' => ['createPurchase' => [
             'purchase' => null,
@@ -128,22 +124,6 @@ final class AdminGraphQLEndpointTest extends TestCase
         $json = Responses::json($answer);
         self::assertIsArray($json);
         self::assertArrayHasKey('errors', $json, 'a store that is down is a GraphQL error');
-    }
-
-    public function testAMatterTheGatewayAsksForIsAnsweredWithItsItems(): void
-    {
-        $items = StandIn::giving(new MatterItems([]));
-
-        $answer = self::send(self::query(
-            'query($r: [_Any!]!) { _entities(representations: $r) { ... on Matter { id inventoryItems { id } } } }',
-            ['r' => [['__typename' => 'Matter', 'id' => '0193aaaa-0000-7000-8000-000000000001']]],
-        ), [ItemsOfMatter::class => $items]);
-
-        self::assertEquals(new MatterItemsQuery('0193aaaa-0000-7000-8000-000000000001'), $items->received());
-        self::assertSame(
-            ['data' => ['_entities' => [['id' => '0193aaaa-0000-7000-8000-000000000001', 'inventoryItems' => []]]]],
-            Responses::json($answer),
-        );
     }
 
     public function testABodyThatIsNoGraphQLRequestIs400(): void

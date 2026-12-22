@@ -11,7 +11,7 @@ use App\Domain\Purchase;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipeline\Pipeline;
 
-/** The use case: a purchase with its items in one go, as an order email lists them, each item linked to the matters given. */
+/** The use case: a purchase with its items in one go, as an order email lists them. */
 final readonly class CreatePurchase
 {
     /** @return Pipeline<NewPurchase, Purchase, InvalidInput|BrokenPipe> */

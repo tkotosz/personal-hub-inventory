@@ -8,17 +8,14 @@ details, serial number, how many, where it is), how it came (bought, a gift), th
 use, or gone (returned, sold, given away, thrown out, lost, broken) since a day, with the refund
 or the sale's price. An order is a **purchase** (shop, seller, order number, day, total, link)
 with its items and its papers. Each item has a timeline of notes, links and files (receipt,
-warranty, manual, photo), one category from the owner's flat list, and links to matters in
-`matters`. Warranties and return windows remind through personal-hub's notifier; every item is
+warranty, manual, photo), and one category from the owner's flat list. Warranties and return windows remind through personal-hub's notifier; every item is
 a search document for personal-hub's search.
 
 - **Admin GraphQL** at `/graphql/admin` (`schema/admin.graphql`): an item's and a purchase's page,
   items by category, status, location and words, deleted items, purchases, categories, locations,
   warranties ending, spending by category or year (per currency, never converted); creating
-  purchases with their items, changing, marking gone, notes, links, files, links to matters,
-  categories, deleting and restoring. It also adds `inventoryItems` to matters' `Matter` entity
-  (matters' own `items` is its timeline): the gateway answers
-  `matter { title inventoryItems { name } }` from both services.
+  purchases with their items, changing, marking gone, notes, links, files, categories,
+  deleting and restoring.
 - **Events** (CloudEvents through the outbox): `inventory.item.*`, `inventory.purchase.*`,
   `inventory.notification.requested` (contract/notifications.md), `inventory.searchDocument.*`
   and `inventory.searchReindex.completed` (contract/search.md); it consumes
@@ -108,5 +105,5 @@ ways in: `src/Presentation/Http/`, `src/Presentation/Cli/` (`db:migrate`, `worke
 feature per part), `tests/Unit/` (money, partial dates, reminders, an update's fields),
 `tests/Ports/` (GraphQL and the events' way in), `tests/Contract/` (the store, in memory and
 PostgreSQL, search documents included), `tests/EndToEnd/` (the contract's endpoints, GraphQL,
-matters' entity, the tool file against the schema); the layers and the conventions in
+the tool file against the schema); the layers and the conventions in
 `tests/Architecture/`.

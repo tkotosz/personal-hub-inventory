@@ -8,7 +8,7 @@ use DateTimeImmutable;
 use RuntimeException;
 
 /**
- * Where the items, purchases, categories, entries, purchase files and links to matters are kept.
+ * Where the items, purchases, categories, entries and purchase files are kept.
  * Every change is announced in the same transaction: `inventory.item.<event>` and
  * `inventory.purchase.<event>` (thin, the id), and the search document of each item whose words
  * changed (`inventory.searchDocument.updated`, or `.deleted` for a deleted item). It can be down,
@@ -40,13 +40,11 @@ interface Inventory
     public function deletedItems(): array;
 
     /**
-     * Keeps a new item, with the matters it is linked to, and announces it
-     * (`inventory.item.created`, its search document).
+     * Keeps a new item and announces it (`inventory.item.created`, its search document).
      *
-     * @param list<string> $matterIds
      * @throws RuntimeException
      */
-    public function addItem(Item $item, array $matterIds): void;
+    public function addItem(Item $item): void;
 
     /**
      * Keeps a changed item and announces it: `inventory.item.$event` (`updated`, `gone`, `deleted`,
@@ -72,14 +70,13 @@ interface Inventory
     public function purchases(): array;
 
     /**
-     * Keeps a new purchase with its items (each linked to the matters given) in one transaction:
+     * Keeps a new purchase with its items in one transaction:
      * `inventory.purchase.created`, each item's `inventory.item.created` and search document.
      *
      * @param list<Item> $items
-     * @param list<string> $matterIds
      * @throws RuntimeException
      */
-    public function addPurchase(Purchase $purchase, array $items, array $matterIds): void;
+    public function addPurchase(Purchase $purchase, array $items): void;
 
     /**
      * Keeps a changed purchase: `inventory.purchase.updated`, and its items' search documents
@@ -185,39 +182,6 @@ interface Inventory
      * @throws RuntimeException
      */
     public function removePurchaseFile(PurchaseFile $file, Purchase $touched): void;
-
-    /**
-     * The matters each item is linked to, oldest link first, by item id.
-     *
-     * @param list<string> $itemIds
-     * @return array<string, list<string>>
-     * @throws RuntimeException
-     */
-    public function mattersOf(array $itemIds): array;
-
-    /**
-     * The ids of the items linked to a matter (deleted ones too), oldest link first.
-     *
-     * @return list<string>
-     * @throws RuntimeException
-     */
-    public function itemsOfMatter(string $matterId): array;
-
-    /**
-     * Links an item to a matter (the same link twice is one), announcing the item as `updated`;
-     * false when it was linked already.
-     *
-     * @throws RuntimeException
-     */
-    public function linkMatter(string $itemId, string $matterId): bool;
-
-    /**
-     * Removes a link between an item and a matter, announcing the item as `updated`; false when
-     * there was none.
-     *
-     * @throws RuntimeException
-     */
-    public function unlinkMatter(string $itemId, string $matterId): bool;
 
     /**
      * The reminders of an item sent before (`DueReminder::key()`).

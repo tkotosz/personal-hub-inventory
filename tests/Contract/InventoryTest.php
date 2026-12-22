@@ -54,7 +54,6 @@ final class InventoryTest extends TestCase
     private const string B = '01a27107-0000-7000-8000-00000000000b';
     private const string P = '01a27107-0000-7000-8000-0000000000aa';
     private const string C = '01a27107-0000-7000-8000-0000000000cc';
-    private const string MATTER = '0193aaaa-0000-7000-8000-000000000001';
 
     private static ?PDO $pdo = null;
 
@@ -92,7 +91,7 @@ final class InventoryTest extends TestCase
             self::at('2026-12-13T10:05:00.654321Z'),
         );
 
-        $inventory->addItem($item, []);
+        $inventory->addItem($item);
 
         self::assertEquals($item, $inventory->item(self::A));
         self::assertNull($inventory->item(self::B));
@@ -104,22 +103,17 @@ final class InventoryTest extends TestCase
 
     /** @param Closure(): Inventory $adapter */
     #[DataProvider('adapters')]
-    public function testAPurchaseWithItsItemsLinkedToAMatter(Closure $adapter): void
+    public function testAPurchaseWithItsItems(Closure $adapter): void
     {
         $inventory = $adapter();
         $purchase = self::purchase('bike-shop.example', 'Pedal Partner Kft.');
         $pedals = Item::add(self::A, self::facts('Pedals'), null, self::P, self::at('2026-12-13T10:00:00Z'));
         $chain = Item::add(self::B, self::facts('Chain'), null, self::P, self::at('2026-12-13T10:00:00Z'));
 
-        $inventory->addPurchase($purchase, [$pedals, $chain], [self::MATTER]);
+        $inventory->addPurchase($purchase, [$pedals, $chain]);
 
         self::assertEquals($purchase, $inventory->purchase(self::P));
         self::assertEquals([$purchase], $inventory->purchases());
-        self::assertSame(
-            [self::A => [self::MATTER], self::B => [self::MATTER]],
-            $inventory->mattersOf([self::A, self::B]),
-        );
-        self::assertSame([self::A, self::B], $inventory->itemsOfMatter(self::MATTER));
         self::assertStringContainsString('Pedal Partner Kft.', self::text($inventory, self::B));
 
         self::forget($inventory);
@@ -163,7 +157,7 @@ final class InventoryTest extends TestCase
         $inventory = $adapter();
         $category = new Category(self::C, self::category('Bike'));
         $inventory->saveCategory($category);
-        $inventory->addItem(self::item(self::A, 'Pedals', self::C), []);
+        $inventory->addItem(self::item(self::A, 'Pedals', self::C));
 
         self::forget($inventory);
         $inventory->saveCategory($category->renamed(self::category('Cycling')));
@@ -184,7 +178,7 @@ final class InventoryTest extends TestCase
     {
         $inventory = $adapter();
         $item = Item::add(self::A, self::facts('Road bike'), null, null, self::at('2026-12-13T10:00:00Z'));
-        $inventory->addItem($item, []);
+        $inventory->addItem($item);
         $note = Entry::note(
             '01a27107-0000-7000-8000-000000000101',
             self::A,
@@ -221,17 +215,10 @@ final class InventoryTest extends TestCase
 
     /** @param Closure(): Inventory $adapter */
     #[DataProvider('adapters')]
-    public function testMatterLinksAndRemindersOnce(Closure $adapter): void
+    public function testAReminderIsKeptOnce(Closure $adapter): void
     {
         $inventory = $adapter();
-        $inventory->addItem(self::item(self::A, 'Dishwasher'), []);
-
-        self::assertTrue($inventory->linkMatter(self::A, self::MATTER));
-        self::assertFalse($inventory->linkMatter(self::A, self::MATTER));
-        self::assertSame([self::A], $inventory->itemsOfMatter(self::MATTER));
-        self::assertTrue($inventory->unlinkMatter(self::A, self::MATTER));
-        self::assertFalse($inventory->unlinkMatter(self::A, self::MATTER));
-        self::assertSame([], $inventory->itemsOfMatter(self::MATTER));
+        $inventory->addItem(self::item(self::A, 'Dishwasher'));
 
         $reminder = new DueReminder(
             self::A,
@@ -260,8 +247,8 @@ final class InventoryTest extends TestCase
         $deleted = Item::add(self::A, self::facts('Mistake'), null, null, self::at('2026-11-01T10:00:00Z'))
             ->delete(self::at('2026-11-01T10:00:00Z'));
         self::assertInstanceOf(Item::class, $deleted);
-        $inventory->addItem($kept, []);
-        $inventory->addItem(self::item(self::A, 'Mistake'), [self::MATTER]);
+        $inventory->addItem($kept);
+        $inventory->addItem(self::item(self::A, 'Mistake'));
         $inventory->saveItem($deleted, 'deleted');
 
         self::assertSame([self::B], array_map(static fn (Item $i): string => $i->id, $inventory->items()));
@@ -273,7 +260,6 @@ final class InventoryTest extends TestCase
         self::assertSame(0, $inventory->purge(self::at('2026-11-01T09:00:00Z')));
         self::assertSame(1, $inventory->purge(self::at('2026-12-01T10:00:00Z')));
         self::assertNull($inventory->item(self::A));
-        self::assertSame([], $inventory->itemsOfMatter(self::MATTER));
     }
 
     private static function item(string $id, string $name, ?string $categoryId = null): Item

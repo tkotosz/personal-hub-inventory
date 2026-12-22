@@ -39,9 +39,6 @@ final class InMemoryInventory implements Inventory
     /** @var array<string, PurchaseFile> in the order added */
     private array $purchaseFiles = [];
 
-    /** @var list<array{string, string}> item id, matter id; in the order linked */
-    private array $links = [];
-
     /** @var array<string, list<string>> by item id */
     private array $sent = [];
 
@@ -79,12 +76,9 @@ final class InMemoryInventory implements Inventory
         return $deleted;
     }
 
-    public function addItem(Item $item, array $matterIds): void
+    public function addItem(Item $item): void
     {
         $this->items[$item->id] = $item;
-        foreach ($matterIds as $matterId) {
-            $this->link($item->id, $matterId);
-        }
         $this->announceItem($item, 'created');
     }
 
@@ -104,12 +98,12 @@ final class InMemoryInventory implements Inventory
         return array_values($this->purchases);
     }
 
-    public function addPurchase(Purchase $purchase, array $items, array $matterIds): void
+    public function addPurchase(Purchase $purchase, array $items): void
     {
         $this->purchases[$purchase->id] = $purchase;
         $this->announce('inventory.purchase.created', $purchase->id);
         foreach ($items as $item) {
-            $this->addItem($item, $matterIds);
+            $this->addItem($item);
         }
     }
 
@@ -240,58 +234,6 @@ final class InMemoryInventory implements Inventory
         $this->announce('inventory.purchase.updated', $touched->id);
     }
 
-    public function mattersOf(array $itemIds): array
-    {
-        $byItem = [];
-        foreach ($itemIds as $id) {
-            $byItem[$id] = [];
-        }
-        foreach ($this->links as [$itemId, $matterId]) {
-            if (isset($byItem[$itemId])) {
-                $byItem[$itemId][] = $matterId;
-            }
-        }
-
-        return $byItem;
-    }
-
-    public function itemsOfMatter(string $matterId): array
-    {
-        $ids = [];
-        foreach ($this->links as [$itemId, $linked]) {
-            if ($linked === $matterId) {
-                $ids[] = $itemId;
-            }
-        }
-
-        return $ids;
-    }
-
-    public function linkMatter(string $itemId, string $matterId): bool
-    {
-        if (!$this->link($itemId, $matterId)) {
-            return false;
-        }
-        $this->announce('inventory.item.updated', $itemId);
-
-        return true;
-    }
-
-    public function unlinkMatter(string $itemId, string $matterId): bool
-    {
-        $before = count($this->links);
-        $this->links = array_values(array_filter(
-            $this->links,
-            static fn (array $l): bool => $l !== [$itemId, $matterId],
-        ));
-        if (count($this->links) === $before) {
-            return false;
-        }
-        $this->announce('inventory.item.updated', $itemId);
-
-        return true;
-    }
-
     public function sentReminders(string $itemId): array
     {
         return $this->sent[$itemId] ?? [];
@@ -328,7 +270,6 @@ final class InMemoryInventory implements Inventory
             if ($item->deletedAt !== null && $item->deletedAt < $deletedBefore) {
                 unset($this->items[$id], $this->sent[$id], $this->searchDocuments[$id]);
                 $this->entries = array_filter($this->entries, static fn (Entry $e): bool => $e->itemId !== $id);
-                $this->links = array_values(array_filter($this->links, static fn (array $l): bool => $l[0] !== $id));
                 $this->announce('inventory.item.purged', $id);
                 ++$count;
             }
@@ -355,16 +296,6 @@ final class InMemoryInventory implements Inventory
     private function entriesOfItem(string $itemId): array
     {
         return array_values(array_filter($this->entries, static fn (Entry $e): bool => $e->itemId === $itemId));
-    }
-
-    private function link(string $itemId, string $matterId): bool
-    {
-        if (in_array([$itemId, $matterId], $this->links, true)) {
-            return false;
-        }
-        $this->links[] = [$itemId, $matterId];
-
-        return true;
     }
 
     private function announceItem(Item $item, string $event): void
