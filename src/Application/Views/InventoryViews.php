@@ -69,30 +69,6 @@ final readonly class InventoryViews
         return $this->itemPage($this->inventory->deletedItems(), $first, $offset);
     }
 
-    /**
-     * The items linked to a matter (not deleted), by name.
-     *
-     * @return list<ItemView>
-     * @throws RuntimeException
-     */
-    public function itemsOfMatter(string $matterId): array
-    {
-        $items = [];
-        foreach ($this->inventory->itemsOfMatter($matterId) as $id) {
-            $item = $this->inventory->item($id);
-            if ($item !== null && $item->deletedAt === null) {
-                $items[] = $item;
-            }
-        }
-        usort(
-            $items,
-            static fn (Item $a, Item $b): int => Words::fold($a->facts->name->asString())
-                <=> Words::fold($b->facts->name->asString()),
-        );
-
-        return $items === [] ? [] : $this->build($items);
-    }
-
     /** @throws RuntimeException */
     public function purchase(string $id): ?PurchaseView
     {
@@ -427,7 +403,6 @@ final readonly class InventoryViews
     {
         $ids = array_map(static fn (Item $i): string => $i->id, $items);
         $entries = $this->inventory->entriesOf($ids);
-        $matters = $this->inventory->mattersOf($ids);
         $purchaseIds = array_values(array_unique(array_filter(
             array_map(static fn (Item $i): ?string => $i->purchaseId, $items),
             is_string(...),
@@ -449,7 +424,6 @@ final readonly class InventoryViews
                 array_reverse($own),
                 $item->purchaseId === null ? [] : ($files[$item->purchaseId] ?? []),
                 $photos[0] ?? null,
-                $matters[$item->id] ?? [],
                 Reminders::next($item, $now, $this->clock->zone),
             );
         }

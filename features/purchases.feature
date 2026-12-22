@@ -6,7 +6,6 @@ Feature: Purchases
   Rules:
     - A purchase has a shop and the day it was ordered; a seller, an order number, a total and a link to the order are optional.
     - Its items come with it; the day each arrived is the order's day unless given.
-    - Every item can be linked to the matter the purchase ended.
     - A refused item names its place in the list.
     - Its files (the invoice) are its items' too; they can be added any time.
     - A change of the purchase reaches its items' search documents.
@@ -31,13 +30,6 @@ Feature: Purchases
     And the search document of "Chain" says "Pedal Partner Kft."
     And the search document of "Chain" says "BS-104422"
     And "inventory.purchase.created" was announced
-
-  Scenario: Every item linked to the matter that ended in it
-    When the owner adds a purchase from "bike-shop.example" on "2026-12-02" for the matter "Buy new pedals" with these items:
-      | name   |
-      | Pedals |
-      | Cleats |
-    Then the items of the matter "Buy new pedals" are "Cleats, Pedals"
 
   Scenario: A refused item names its place
     When the owner adds a purchase from "bike-shop.example" on "2026-12-02" with these items:

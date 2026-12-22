@@ -52,13 +52,13 @@ final class PurchasesContext implements Context
     #[When('with these items:')]
     public function withItems(TableNode $items): void
     {
-        $this->add($this->purchase, $items, []);
+        $this->add($this->purchase, $items);
     }
 
     #[When('the owner adds a purchase from :shop on :day with these items:')]
     public function purchaseWithItems(string $shop, string $day, TableNode $items): void
     {
-        $this->add(['shop' => $shop, 'orderedOn' => $day], $items, []);
+        $this->add(['shop' => $shop, 'orderedOn' => $day], $items);
     }
 
     #[Given('the owner bought from :shop on :day:')]
@@ -66,12 +66,6 @@ final class PurchasesContext implements Context
     {
         $this->purchaseWithItems($shop, $day, $items);
         Assert::isInstanceOf($this->last->value, Purchase::class);
-    }
-
-    #[When('the owner adds a purchase from :shop on :day for the matter :matter with these items:')]
-    public function purchaseForMatter(string $shop, string $day, string $matter, TableNode $items): void
-    {
-        $this->add(['shop' => $shop, 'orderedOn' => $day], $items, [$this->last->matter($matter)]);
     }
 
     #[When('the owner changes the purchase with:')]
@@ -136,17 +130,13 @@ final class PurchasesContext implements Context
         Assert::same($this->inventory->purchases(), []);
     }
 
-    /**
-     * @param array<string, string> $purchase
-     * @param list<string> $matterIds
-     */
-    private function add(array $purchase, TableNode $items, array $matterIds): void
+    /** @param array<string, string> $purchase */
+    private function add(array $purchase, TableNode $items): void
     {
         $rows = $items->getColumnsHash();
         $made = $this->pipelines->run(CreatePurchase::class, new NewPurchase(
             Rows::purchase($purchase),
             array_map(Rows::item(...), $rows),
-            $matterIds,
         ));
         $this->last->value = $made;
         if ($made instanceof Purchase) {

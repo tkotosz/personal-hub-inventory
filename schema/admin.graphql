@@ -43,28 +43,11 @@ type Item @key(fields: "id") {
   entries: [ItemEntry!]!
   "Its purchase's files (the invoice), shared by the purchase's items."
   purchaseFiles: [InventoryFile!]!
-  "The matters it is linked to (a matter deleted in matters has no matter)."
-  matterLinks: [ItemMatterLink!]!
   "When its next warranty or return reminder goes out."
   nextReminderAt: DateTime
   createdAt: DateTime!
   updatedAt: DateTime!
   deletedAt: DateTime
-}
-
-"""
-A matter of the matters service, with the items linked to it. Named inventoryItems: matters'
-own Matter.items is its timeline.
-"""
-type Matter @key(fields: "id") {
-  id: ID!
-  "The items (not deleted) linked to the matter, by name."
-  inventoryItems: [Item!]!
-}
-
-type ItemMatterLink {
-  matterId: ID!
-  matter: Matter
 }
 
 "One order: a shop, a day, often several items, shipping on top."
@@ -260,8 +243,6 @@ input CreateItemInput {
   warrantyNote: String
   returnBy: String
   purchaseId: ID
-  "Matters (ids in matters) to link it to."
-  matterIds: [ID!]
 }
 
 "An item of a new purchase: as CreateItemInput, the purchase given by it."
@@ -314,8 +295,6 @@ input CreatePurchaseInput {
   orderLink: String
   "Its items, at most 100."
   items: [PurchaseItemInput!]
-  "Matters (ids in matters) to link every item to."
-  matterIds: [ID!]
 }
 
 "The fields to change; those left out stay, those given null are cleared."
@@ -370,11 +349,6 @@ input MarkItemGoneInput {
   amount: InventoryMoneyInput
 }
 
-input ItemMatterInput {
-  itemId: ID!
-  matterId: ID!
-}
-
 input CreateItemCategoryInput {
   name: String!
 }
@@ -404,7 +378,7 @@ type Query {
 }
 
 type Mutation {
-  "A purchase with its items in one go, each linked to the matters given."
+  "A purchase with its items in one go."
   createPurchase(input: CreatePurchaseInput!): PurchasePayload!
   updatePurchase(id: ID!, input: UpdatePurchaseInput!): PurchasePayload!
   addPurchaseFile(input: AddPurchaseFileInput!): PurchaseFilePayload!
@@ -420,8 +394,6 @@ type Mutation {
   addItemLink(input: AddItemLinkInput!): ItemEntryPayload!
   addItemFile(input: AddItemFileInput!): ItemEntryPayload!
   removeItemEntry(id: ID!): RemoveItemEntryPayload!
-  linkItemMatter(input: ItemMatterInput!): ItemPayload!
-  unlinkItemMatter(input: ItemMatterInput!): ItemPayload!
   createItemCategory(input: CreateItemCategoryInput!): ItemCategoryPayload!
   renameItemCategory(id: ID!, input: RenameItemCategoryInput!): ItemCategoryPayload!
   "Deletes an empty category."

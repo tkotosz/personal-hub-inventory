@@ -22,13 +22,11 @@ use function Safe\file_get_contents;
  * End to end, a few on purpose: the service booted as `public/index.php` boots it, its middleware
  * included, on the test container's stores (the in-memory inventory, the clock at 2026-12-14 09:00
  * in Budapest, ids counted from 1): the contract's endpoints, a purchase made and read through
- * GraphQL as Claude's tools and the admin app do, matters' entity, and the tool file against the
- * schema. The rules are the features'.
+ * GraphQL as Claude's tools and the admin app do, and the tool file against the schema.
+ * The rules are the features'.
  */
 final class ApplicationTest extends TestCase
 {
-    private const string MATTER = '0193aaaa-0000-7000-8000-000000000001';
-
     public function testTheContractsEndpointsAnswer(): void
     {
         $kernel = TestContainer::kernel();
@@ -49,10 +47,10 @@ final class ApplicationTest extends TestCase
     {
         $kernel = TestContainer::kernel();
         $made = self::query($kernel, <<<'GRAPHQL'
-            mutation($matter: ID!) {
+            mutation {
               createPurchase(input: {
                 shop: "bike-shop.example", seller: "Pedal Partner Kft.", orderNumber: "BS-104422",
-                orderedOn: "2026-12-02", total: { amount: "52480" }, matterIds: [$matter],
+                orderedOn: "2026-12-02", total: { amount: "52480" },
                 items: [
                   { name: "Pedals", category: "Bikepacking", price: { amount: "24990" }, warrantyMonths: 24 },
                   { name: "Frame bag", price: { amount: "34.99", currency: "eur" }, returnBy: "2026-12-16" }
@@ -62,7 +60,7 @@ final class ApplicationTest extends TestCase
                 userErrors { code }
               }
             }
-            GRAPHQL, ['matter' => self::MATTER]);
+            GRAPHQL);
         // ids in the order made: the purchase, Pedals, its new category, Frame bag
         $pedals = '01a27107-0000-7000-8000-000000000002';
 
@@ -71,7 +69,6 @@ final class ApplicationTest extends TestCase
               item(id: $id) {
                 name acquiredOn warrantyUntil category { name itemCount } price { amount currency }
                 purchase { shop seller items { name } }
-                matterLinks { matterId matter { id } }
                 nextReminderAt
               }
               warrantiesEnding(withinDays: 30) { kind date daysLeft item { name } }
@@ -102,7 +99,6 @@ final class ApplicationTest extends TestCase
                     'seller' => 'Pedal Partner Kft.',
                     'items' => [['name' => 'Pedals'], ['name' => 'Frame bag']],
                 ],
-                'matterLinks' => [['matterId' => self::MATTER, 'matter' => ['id' => self::MATTER]]],
                 'nextReminderAt' => '2028-11-02T08:00:00.000Z',
             ],
             'warrantiesEnding' => [
@@ -117,27 +113,6 @@ final class ApplicationTest extends TestCase
                 ['category' => null, 'totals' => [['amount' => '34.99', 'currency' => 'EUR']], 'itemCount' => 1],
             ],
         ]], Responses::json($item));
-    }
-
-    public function testMattersEntityHasItsItems(): void
-    {
-        $kernel = TestContainer::kernel();
-        self::query($kernel, 'mutation($m: ID!) { createItem(input: { name: "Dishwasher", matterIds: [$m] }) '
-            . '{ userErrors { code } } }', ['m' => self::MATTER]);
-
-        $answer = self::query(
-            $kernel,
-            'query($r: [_Any!]!) { _entities(representations: $r) { ... on Matter { id inventoryItems { name } } } }',
-            ['r' => [
-                ['__typename' => 'Matter', 'id' => self::MATTER],
-                ['__typename' => 'Matter', 'id' => '0193aaaa-0000-7000-8000-000000000099'],
-            ]],
-        );
-
-        self::assertSame(['data' => ['_entities' => [
-            ['id' => self::MATTER, 'inventoryItems' => [['name' => 'Dishwasher']]],
-            ['id' => '0193aaaa-0000-7000-8000-000000000099', 'inventoryItems' => []],
-        ]]], Responses::json($answer));
     }
 
     public function testARefusedInputIsAUserError(): void
@@ -168,12 +143,11 @@ final class ApplicationTest extends TestCase
         self::assertIsArray($json['data']['_service'] ?? null);
         self::assertIsString($json['data']['_service']['sdl'] ?? null);
         self::assertStringContainsString('type Item @key(fields: "id")', $json['data']['_service']['sdl']);
-        self::assertStringContainsString('type Matter @key(fields: "id")', $json['data']['_service']['sdl']);
     }
 
     /**
-     * Each tool is an operation this subgraph answers on its own, so the gateway keeps it whether
-     * or not matters is composed.
+     * Each tool is an operation this subgraph answers on its own, so the gateway keeps it whatever
+     * else is composed.
      */
     public function testEveryToolIsAnsweredByThisSubgraphAlone(): void
     {
@@ -191,7 +165,7 @@ final class ApplicationTest extends TestCase
         );
 
         self::assertSame([], array_values($problems));
-        self::assertCount(15, $names);
+        self::assertCount(14, $names);
     }
 
     /** @param array<string, mixed> $variables */

@@ -22,8 +22,6 @@ use App\Application\DeleteItem\Data\ItemDeletion;
 use App\Application\DeleteItem\DeleteItem;
 use App\Application\DeletePurchase\Data\PurchaseDeletion;
 use App\Application\DeletePurchase\DeletePurchase;
-use App\Application\LinkItemMatter\Data\MatterLinking;
-use App\Application\LinkItemMatter\LinkItemMatter;
 use App\Application\ListCategories\Data\CategoriesQuery;
 use App\Application\ListCategories\ListCategories;
 use App\Application\ListItems\Data\ItemsQuery;
@@ -53,7 +51,6 @@ use App\Application\ShowPurchase\Data\PurchaseQuery;
 use App\Application\ShowPurchase\ShowPurchase;
 use App\Application\ShowSpending\Data\SpendingQuery;
 use App\Application\ShowSpending\ShowSpending;
-use App\Application\UnlinkItemMatter\UnlinkItemMatter;
 use App\Application\UpdateItem\Data\ItemChange;
 use App\Application\UpdateItem\UpdateItem;
 use App\Application\UpdatePurchase\Data\PurchaseChange;
@@ -80,9 +77,7 @@ use function Safe\file_get_contents;
 /**
  * The admin GraphQL subgraph (`schema/admin.graphql`, a Federation v2 subgraph): each field that
  * needs one resolved by running a use case. Expected problems come back as `userErrors`; a store
- * that is down (a `BrokenPipe`) is a GraphQL error, as the conventions say. Besides its own
- * entities (`Item`, `Purchase`) it answers for matters' `Matter`: the items linked to it
- * (`inventoryItems`).
+ * that is down (a `BrokenPipe`) is a GraphQL error, as the conventions say.
  */
 final class AdminSubgraph
 {
@@ -126,12 +121,6 @@ final class AdminSubgraph
                 'Mutation.addItemLink' => fn (mixed $r, array $a): array => $this->addEntry('LINK', $a),
                 'Mutation.addItemFile' => fn (mixed $r, array $a): array => $this->addEntry('FILE', $a),
                 'Mutation.removeItemEntry' => fn (mixed $r, array $a): array => $this->removeEntry($a),
-                'Mutation.linkItemMatter' => fn (mixed $r, array $a): array => $this->itemPayload(
-                    $this->pipelines->run(LinkItemMatter::class, self::matterLinking($a)),
-                ),
-                'Mutation.unlinkItemMatter' => fn (mixed $r, array $a): array => $this->itemPayload(
-                    $this->pipelines->run(UnlinkItemMatter::class, self::matterLinking($a)),
-                ),
                 'Mutation.createItemCategory' => fn (mixed $r, array $a): array => $this->categoryPayload(
                     $this->pipelines->run(CreateCategory::class, new NewCategory(
                         Arguments::string(Arguments::input($a), 'name') ?? '',
@@ -156,8 +145,6 @@ final class AdminSubgraph
             references: [
                 'Item' => fn (array $representation): ?array => $this->item(self::key($representation)),
                 'Purchase' => fn (array $representation): ?array => $this->purchase(self::key($representation)),
-                // any matter: one with no items linked has none (matters knows whether it exists)
-                'Matter' => fn (array $representation): array => $this->shapes->matter(self::key($representation)),
             ],
         );
     }
@@ -321,7 +308,6 @@ final class AdminSubgraph
         return $this->purchasePayload($this->pipelines->run(CreatePurchase::class, new NewPurchase(
             Arguments::purchase($input),
             Arguments::items($input),
-            Arguments::strings($input, 'matterIds'),
         )));
     }
 
@@ -383,7 +369,6 @@ final class AdminSubgraph
         return $this->itemPayload($this->pipelines->run(CreateItem::class, new NewItem(
             Arguments::item($input),
             Arguments::string($input, 'purchaseId'),
-            Arguments::strings($input, 'matterIds'),
         )));
     }
 
@@ -524,17 +509,6 @@ final class AdminSubgraph
         return $result instanceof Category
             ? ['category' => $this->shapes->category($result), 'userErrors' => []]
             : ['category' => null, 'userErrors' => Shapes::userErrors($result)];
-    }
-
-    /** @param array<string, mixed> $args */
-    private static function matterLinking(array $args): MatterLinking
-    {
-        $input = Arguments::input($args);
-
-        return new MatterLinking(
-            Arguments::string($input, 'itemId') ?? '',
-            Arguments::string($input, 'matterId') ?? '',
-        );
     }
 
     /** @param array<string, mixed> $args */

@@ -61,10 +61,10 @@ final readonly class PostgresInventory implements Inventory
         ));
     }
 
-    public function addItem(Item $item, array $matterIds): void
+    public function addItem(Item $item): void
     {
-        $this->transaction(function () use ($item, $matterIds): void {
-            $this->insertItem($item, $matterIds);
+        $this->transaction(function () use ($item): void {
+            $this->insertItem($item);
         });
     }
 
@@ -93,13 +93,13 @@ final readonly class PostgresInventory implements Inventory
         ));
     }
 
-    public function addPurchase(Purchase $purchase, array $items, array $matterIds): void
+    public function addPurchase(Purchase $purchase, array $items): void
     {
-        $this->transaction(function () use ($purchase, $items, $matterIds): void {
+        $this->transaction(function () use ($purchase, $items): void {
             $this->writePurchase($purchase);
             $this->events->record('inventory.purchase.created', $purchase->id, ['id' => $purchase->id]);
             foreach ($items as $item) {
-                $this->insertItem($item, $matterIds);
+                $this->insertItem($item);
             }
         });
     }
@@ -303,82 +303,6 @@ final readonly class PostgresInventory implements Inventory
         });
     }
 
-    public function mattersOf(array $itemIds): array
-    {
-        $byItem = [];
-        foreach ($itemIds as $id) {
-            $byItem[$id] = [];
-        }
-        $ids = array_values(array_filter($itemIds, self::isId(...)));
-        if ($ids === []) {
-            return $byItem;
-        }
-        $rows = $this->select(
-            'SELECT item_id, matter_id FROM item_matters WHERE item_id IN (' . self::marks($ids)
-            . ') ORDER BY created_at, matter_id',
-            $ids,
-        );
-        foreach ($rows as $row) {
-            if (is_string($row['item_id'] ?? null) && is_string($row['matter_id'] ?? null)) {
-                $byItem[$row['item_id']][] = $row['matter_id'];
-            }
-        }
-
-        return $byItem;
-    }
-
-    public function itemsOfMatter(string $matterId): array
-    {
-        if (!self::isId($matterId)) {
-            return [];
-        }
-        $ids = [];
-        foreach (
-            $this->select(
-                'SELECT item_id FROM item_matters WHERE matter_id = ? ORDER BY created_at, item_id',
-                [$matterId],
-            ) as $row
-        ) {
-            if (is_string($row['item_id'] ?? null)) {
-                $ids[] = $row['item_id'];
-            }
-        }
-
-        return $ids;
-    }
-
-    public function linkMatter(string $itemId, string $matterId): bool
-    {
-        $linked = false;
-        $this->transaction(function () use ($itemId, $matterId, &$linked): void {
-            $linked = $this->link($itemId, $matterId);
-            if ($linked) {
-                $this->events->record('inventory.item.updated', $itemId, ['id' => $itemId]);
-            }
-        });
-
-        return $linked;
-    }
-
-    public function unlinkMatter(string $itemId, string $matterId): bool
-    {
-        if (!self::isId($itemId) || !self::isId($matterId)) {
-            return false;
-        }
-        $unlinked = false;
-        $this->transaction(function () use ($itemId, $matterId, &$unlinked): void {
-            $unlinked = $this->execute(
-                'DELETE FROM item_matters WHERE item_id = ? AND matter_id = ?',
-                [$itemId, $matterId],
-            ) > 0;
-            if ($unlinked) {
-                $this->events->record('inventory.item.updated', $itemId, ['id' => $itemId]);
-            }
-        });
-
-        return $unlinked;
-    }
-
     public function sentReminders(string $itemId): array
     {
         if (!self::isId($itemId)) {
@@ -462,23 +386,10 @@ final readonly class PostgresInventory implements Inventory
         return $count;
     }
 
-    /** @param list<string> $matterIds */
-    private function insertItem(Item $item, array $matterIds): void
+    private function insertItem(Item $item): void
     {
         $this->writeItem($item);
-        foreach ($matterIds as $matterId) {
-            $this->link($item->id, $matterId);
-        }
         $this->announceItem($item, 'created');
-    }
-
-    private function link(string $itemId, string $matterId): bool
-    {
-        return $this->execute(
-            'INSERT INTO item_matters (item_id, matter_id, created_at) VALUES (?, ?, clock_timestamp()) '
-            . 'ON CONFLICT DO NOTHING',
-            [$itemId, $matterId],
-        ) > 0;
     }
 
     private function writeItem(Item $item): void

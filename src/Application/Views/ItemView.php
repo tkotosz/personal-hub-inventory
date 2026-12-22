@@ -13,15 +13,14 @@ use DateTimeImmutable;
 
 /**
  * An item with everything its page shows: its category, its purchase and the purchase's files,
- * its entries (newest first), its picture (its first photo), the matters it is linked to, and
- * when its next reminder goes out.
+ * its entries (newest first), its picture (its first photo), and when its next
+ * reminder goes out.
  */
 final readonly class ItemView
 {
     /**
      * @param list<Entry> $entries
      * @param list<PurchaseFile> $purchaseFiles
-     * @param list<string> $matterIds
      */
     public function __construct(
         public Item $item,
@@ -30,7 +29,6 @@ final readonly class ItemView
         public array $entries,
         public array $purchaseFiles,
         public ?Entry $picture,
-        public array $matterIds,
         public ?DateTimeImmutable $nextReminderAt,
     ) {
     }

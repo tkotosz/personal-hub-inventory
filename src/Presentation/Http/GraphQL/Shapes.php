@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Presentation\Http\GraphQL;
 
-use App\Application\ItemsOfMatter\Data\MatterItems;
-use App\Application\ItemsOfMatter\Data\MatterItemsQuery;
-use App\Application\ItemsOfMatter\ItemsOfMatter;
 use App\Application\ListCategories\Data\CategoriesQuery;
 use App\Application\ListCategories\ListCategories;
 use App\Application\ShowPurchase\Data\PurchaseQuery;
@@ -37,8 +34,8 @@ use Turnout\Pipelines;
 
 /**
  * The views in the GraphQL schema's shapes (`schema/admin.graphql`). What another object reaches
- * (an item's purchase with its files and items, a category's counts, a matter's items) is read
- * only when it is asked for: those are functions the default field resolver calls.
+ * (an item's purchase with its files and items, a category's counts) is read only when it is
+ * asked for: those are functions the default field resolver calls.
  */
 final class Shapes
 {
@@ -79,10 +76,6 @@ final class Shapes
             'picture' => $view->picture === null ? null : self::entryFile($view->picture),
             'entries' => array_map(self::entry(...), $view->entries),
             'purchaseFiles' => array_map(self::purchaseFile(...), $view->purchaseFiles),
-            'matterLinks' => array_map(
-                fn (string $id): array => ['matterId' => $id, 'matter' => $this->matter($id)],
-                $view->matterIds,
-            ),
             'nextReminderAt' => $view->nextReminderAt === null ? null : self::time($view->nextReminderAt),
             'createdAt' => self::time($item->createdAt),
             'updatedAt' => self::time($item->updatedAt),
@@ -97,26 +90,6 @@ final class Shapes
             ...self::purchaseFields($view->purchase),
             'files' => array_map(self::purchaseFile(...), $view->files),
             'items' => array_map($this->item(...), $view->items),
-        ];
-    }
-
-    /**
-     * A matter as inventory knows it: its id, and its items read when asked for.
-     *
-     * @return array<string, mixed>
-     */
-    public function matter(string $id): array
-    {
-        return [
-            'id' => $id,
-            'inventoryItems' => function () use ($id): array {
-                $items = $this->pipelines->run(ItemsOfMatter::class, new MatterItemsQuery($id));
-                if ($items instanceof BrokenPipe) {
-                    throw new RuntimeException("The matter's items could not be read", 0, $items->exception);
-                }
-
-                return array_map($this->item(...), $items->items);
-            },
         ];
     }
 

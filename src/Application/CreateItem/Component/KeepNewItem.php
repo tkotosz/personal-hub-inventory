@@ -8,7 +8,6 @@ use App\Application\CreateItem\Data\NewItem;
 use App\Application\Shared\CategoryByName;
 use App\Application\Shared\DefaultCurrency;
 use App\Application\Shared\ItemFields;
-use App\Application\Shared\MatterIds;
 use App\Application\Shared\OwnerClock;
 use App\Domain\Ids;
 use App\Domain\InvalidInput;
@@ -18,8 +17,7 @@ use App\Domain\NotFound;
 
 /**
  * The item made of its fields (the day it arrived by default the purchase's day), in its category
- * (found by name, or made), kept with its links to matters and announced
- * (`inventory.item.created`). The store can be down: that throws.
+ * (found by name, or made), kept and announced (`inventory.item.created`). The store can be down: that throws.
  */
 final readonly class KeepNewItem
 {
@@ -45,10 +43,6 @@ final readonly class KeepNewItem
         if ($read instanceof InvalidInput) {
             return $read;
         }
-        $matterIds = MatterIds::read($new->matterIds);
-        if ($matterIds instanceof InvalidInput) {
-            return $matterIds;
-        }
         [$facts, $category] = $read;
         $item = Item::add(
             $this->ids->next(),
@@ -57,7 +51,7 @@ final readonly class KeepNewItem
             $purchase?->id,
             $this->clock->now(),
         );
-        $this->inventory->addItem($item, $matterIds);
+        $this->inventory->addItem($item);
 
         return $item;
     }

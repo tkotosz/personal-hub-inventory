@@ -8,7 +8,6 @@ use App\Tests\Application\DeleteItemContext;
 use App\Tests\Application\EntriesContext;
 use App\Tests\Application\InventoryContext;
 use App\Tests\Application\ItemStatusContext;
-use App\Tests\Application\MatterLinksContext;
 use App\Tests\Application\PurchasesContext;
 use App\Tests\Application\ReadingContext;
 use App\Tests\Application\RemindersContext;
@@ -34,7 +33,6 @@ return new Config()->withProfile(
             PurchasesContext::class,
             EntriesContext::class,
             CategoriesContext::class,
-            MatterLinksContext::class,
             RemindersContext::class,
             ReadingContext::class,
             DeleteItemContext::class,
