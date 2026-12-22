@@ -33,27 +33,46 @@ a search document for personal-hub's search.
 - **Money** is kept in minor units with its ISO 4217 currency, written in the API as a decimal
   string (`"412300.00"`: GraphQL's `Int` stops at 2 147 483 647).
 
-## Running it
+## Working on it
 
 ```sh
-make test      # Behat and PHPUnit in a container, against a PostgreSQL of its own (no platform needed)
+make test      # Behat and PHPUnit, with a PostgreSQL of their own
 make lint      # PHPStan (level max, the layers) and PHPCS
-make dev-down  # stop that PostgreSQL
-
-make up        # beside personal-hub (../personal-hub, `make up` there): .env.docker with its database
-               # and broker user (bin/add-service), build, start, compose the gateways' schemas
-make down
+make dev-down  # stop their PostgreSQL
 ```
 
 The standalone checks use the Compose project `personal-hub-inventory-dev` and port
 `127.0.0.1:58901`. In personal-hub, `make contract-verify` checks the running service with the
 others.
 
+They need only Docker. To run a checkout on a local personal-hub: `make dev service=inventory` there; its
+`make contract-verify` checks the service with the others.
+
+## The image
+
+`tkotosz/personal-hub-inventory:X.Y.Z`, published by the release `vX.Y.Z`. HTTP on port 8080: `/graphql/admin`, `/mcp-tools/admin.graphql`, `/health`, `/metrics`.
+
+| Setting | What it is |
+|---|---|
+| `DATABASE_URL` | PostgreSQL, `postgresql://user:password@host:5432/database` |
+| `MESSAGE_BROKER_URL` | RabbitMQ with the events exchange, `amqp://user:password@host:5672/%2f` |
+| `INVENTORY_TIME_ZONE` | Whose days the reminders follow |
+| `INVENTORY_CURRENCY` | The currency of an amount given without one |
+| `OTEL_*` | OpenTelemetry's own settings; off without `OTEL_PHP_AUTOLOAD_ENABLED=true` |
+
+| Command | When |
+|---|---|
+| (the image's own) | The HTTP server |
+| `vendor/bin/turnout db:migrate` | Once before each new version starts |
+| `vendor/bin/turnout worker:run` | Always running: sends the events, takes the ones it listens to, runs the scheduled jobs |
+
+It writes to `/tmp` and to `/app/var/traces` ("Failed runs"), the volume `inventory-traces` on the hub.
+
 ## Failed runs
 
 A run where a step threw (a request, a command, a use case run from a resolver, the event handler
 or the worker) is kept as a file in `var/traces/`, on the volume `inventory-traces`
-(`compose.yaml`; it lasts across deploys, in `/opt/services/inventory` on the server too). Only the
+(it lasts across versions). Only the
 failed runs, without values (requests and data may be personal): what ran, on which rail, how
 long, and what threw where. At most 200 a pipeline, the oldest removed first. The tests keep none.
 
@@ -62,39 +81,19 @@ the monitoring (`turnout.run_id`): every run and each of its stages is a span
 (`tkotosz/turnout-opentelemetry`), nested in the request's or the event's span. The run's file is
 `var/traces/<pipeline>/<runId>.json`, its pipeline's document in `var/traces/_pipelines/`.
 
-To replay one, copy the pipeline's folder and `_pipelines/` from the server (personal-hub's
-`bin/run-fetch <service> <run id>` copies them into its `var/runs/<service>/`), then, here, on
-the host:
+To replay one, copy the pipeline's folder and `_pipelines/` from where it runs (personal-hub's
+`bin/run-fetch inventory <run id>` does, and prints the folder), then, here, on the host:
 
 ```sh
-vendor/bin/turnout view --traces ../personal-hub/var/runs/inventory   # on boards, in the browser
-vendor/bin/turnout run <run id> --traces ../personal-hub/var/runs/inventory   # as text
+vendor/bin/turnout view --traces <that folder>   # on boards, in the browser
+vendor/bin/turnout run <run id> --traces <that folder>   # as text
 ```
 
-Locally (`make up`) the runs stay in the local volume: `docker compose --env-file .env.docker exec
-inventory vendor/bin/turnout runs --failed`.
-
-## Deploying
-
-`make deploy` deploys the latest commit on GitHub's `main` to the server, as activities does: it
-waits for that commit's image on Docker Hub (GitHub Actions builds `tkotosz/personal-hub-inventory:<commit>`
-on every push to main, and the deploy starts the build when the commit has none, as after a
-Dependabot auto-merge), creates the service's database, broker user and service token on the
-first deploy (`bin/add-service`), copies `compose.yaml` to `/opt/services/inventory/`, starts it on the
-platform's network and composes the gateways' schemas. It reads the server's address and the
-deploy key from personal-hub's `.env.production` (`PLATFORM_DIR`, default `../personal-hub`) and
-needs `gh` logged in. `DRY_RUN=1 bin/deploy` prints what would run on the server instead.
-Before anything changes on the server, personal-hub's `bin/schema-check` has the schema registry
-check the commit's `schema/` and `mcp-tools/` files against the live APIs, and a refusal (a breaking
-change, or one that breaks a tool or a public operation) stops the deploy; `ACCEPT_BREAKING=1 make
-deploy` lets breaking changes through on purpose.
-
-The settings are in `/opt/services/inventory/.env` on the server: `DATABASE_URL`,
-`MESSAGE_BROKER_URL` and `SERVICE_TOKEN`, written by the platform's `bin/add-service`.
+In a running container: `vendor/bin/turnout runs --failed`.
 
 ## Made from the starter
 
-Made from `personal-hub-turnout-starter` (`bin/rename inventory`), the example replaced.
+Made from `personal-hub-turnout-starter`, the example replaced.
 
 ## Layout and tests
 
