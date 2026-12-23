@@ -27,7 +27,6 @@ use App\Domain\Purchase;
 use App\Domain\PurchaseFile;
 use DateTimeImmutable;
 use DateTimeZone;
-use PersonalHub\Sdk\GraphQL\Connection;
 use RuntimeException;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipelines;
@@ -298,7 +297,7 @@ final class Shapes
             'nodes' => $nodes,
             'pageInfo' => [
                 'hasNextPage' => $hasNextPage,
-                'endCursor' => $hasNextPage ? Connection::encodeCursor((string) ($offset + count($nodes))) : null,
+                'endCursor' => $hasNextPage ? Arguments::cursor($offset + count($nodes)) : null,
             ],
             'totalCount' => $totalCount,
         ];

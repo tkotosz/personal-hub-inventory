@@ -7,7 +7,6 @@ namespace App\Presentation\Http\GraphQL;
 use App\Application\Shared\ItemInput;
 use App\Application\Shared\MoneyInput;
 use App\Application\Shared\PurchaseInput;
-use PersonalHub\Sdk\GraphQL\Connection;
 
 /**
  * GraphQL's arguments read into the use cases' inputs. GraphQL has checked their types already;
@@ -125,10 +124,18 @@ final readonly class Arguments
     public static function paging(array $args, int $default = 20): array
     {
         $first = max(1, min(100, self::int($args, 'first') ?? $default));
-        $after = Connection::decodeCursor(self::string($args, 'after'));
-        $offset = $after !== null && ctype_digit($after) ? (int) $after : 0;
+        $cursor = self::string($args, 'after') ?? '';
+        // false is an answer here, not a failure: a cursor that is not ours
+        $after = base64_decode($cursor, true); // @phpstan-ignore theCodingMachineSafe.function
+        $offset = is_string($after) && ctype_digit($after) ? (int) $after : 0;
 
         return [$first, max(0, $offset)];
+    }
+
+    /** The cursor of the page that starts at an offset (paging() reads it). */
+    public static function cursor(int $offset): string
+    {
+        return base64_encode((string) $offset);
     }
 
     /**

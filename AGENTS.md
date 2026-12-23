@@ -123,7 +123,7 @@ list.
 
 - List cursors: the SDK's `Connection::encodeCursor()` / `decodeCursor()` hold an id (a UUID),
   as the example's list pages by id. A list paged by offset writes and reads its own cursor (the
-  offset, base64; bills' and matters' `Arguments::cursor()` / `paging()`): `decodeCursor()`
+  offset, base64: `Arguments::cursor()` / `paging()`): `decodeCursor()`
   refuses an offset, and every `after` would give the first page again.
 - Behat: one step text has one definition, whatever its keyword. A method marked `#[Given]` and
   `#[When]` with the same text is defined twice and fails every scenario; give it one of them, or
