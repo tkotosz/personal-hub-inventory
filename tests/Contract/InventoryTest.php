@@ -165,6 +165,7 @@ final class InventoryTest extends TestCase
         $keywords = self::documents($inventory)[self::A]['keywords'] ?? null;
         self::assertIsArray($keywords);
         self::assertSame('Cycling', $keywords[0] ?? null);
+        self::assertTrue(self::documents($inventory)[self::A]['described'] ?? null, 'found by meaning too');
         self::assertSame('Cycling', $inventory->category(self::C)?->name->asString());
         $empty = new Category(self::B, self::category('Running'));
         $inventory->saveCategory($empty);
