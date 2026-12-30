@@ -10,6 +10,8 @@ use App\Application\SendOrderAlerts\SendOrderAlerts;
 use App\Domain\Notification;
 use App\Infrastructure\InMemory\InMemoryInventory;
 use Behat\Behat\Context\Context;
+use Behat\Behat\Hook\Scope\BeforeStepScope;
+use Behat\Hook\BeforeStep;
 use Behat\Step\Then;
 use Behat\Step\When;
 use Turnout\Pipelines;
@@ -30,16 +32,31 @@ final class OrderAlertsContext implements Context
     #[When('the order alerts are sent')]
     public function send(): void
     {
-        $this->before = count($this->inventory->notifications);
+        $this->before();
         $sent = $this->pipelines->run(SendOrderAlerts::class, new AlertRound());
         Assert::isInstanceOf($sent, AlertsSent::class);
         Assert::count($this->told(), $sent->count);
+    }
+
+    /** Reading the mails can tell something as well: what follows is about this round. */
+    #[BeforeStep]
+    public function before(?BeforeStepScope $scope = null): void
+    {
+        if ($scope === null || $scope->getStep()->getText() === 'the mails are read') {
+            $this->before = count($this->inventory->notifications);
+        }
     }
 
     #[Then('the owner is told :title')]
     public function isTold(string $title): void
     {
         Assert::same(array_map(static fn (Notification $n): string => $n->title, $this->told()), [$title]);
+    }
+
+    #[Then('a tap on it opens :link')]
+    public function opens(string $link): void
+    {
+        Assert::same(array_map(static fn (Notification $n): string => $n->link, $this->told()), [$link]);
     }
 
     #[Then('the alert says :text')]

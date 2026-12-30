@@ -23,6 +23,7 @@ use App\Domain\Parcel;
 use App\Domain\ParcelStatus;
 use App\Domain\Purchase;
 use App\Domain\PurchaseFacts;
+use App\Domain\ReadingStop;
 use App\Domain\Urgency;
 use App\Domain\WaitingMail;
 use App\Infrastructure\InMemory\InMemoryInventory;
@@ -226,6 +227,37 @@ final class OrdersTest extends TestCase
         $kept = $orders->order(self::A);
         self::assertSame(['order:a:late', 'order:a:pickup'], $kept?->notified);
         self::assertTrue($kept->isOpen());
+    }
+
+    /** @param Closure(): array{Orders, Inventory, Closure(): list<string>} $adapter */
+    #[DataProvider('adapters')]
+    public function testSinceWhenTheMailsAreNotReadIsKept(Closure $adapter): void
+    {
+        [$orders] = $adapter();
+        self::assertNull($orders->readingStop());
+        $stop = new ReadingStop(self::at('2026-12-14T10:00:00.123456Z'));
+
+        $orders->keepReadingStop($stop);
+        self::assertEquals($stop, $orders->readingStop());
+
+        $tell = new Notification('order-mails:credit', 'Not read', null, '/orders', Urgency::Normal);
+        $orders->keepReadingStop($stop->told($tell), $tell);
+        self::assertEquals(new ReadingStop($stop->since, 'order-mails:credit'), $orders->readingStop());
+
+        $orders->readingGoesOn();
+        self::assertNull($orders->readingStop());
+    }
+
+    public function testThatTheMailsAreNotReadIsAnnouncedWithIt(): void
+    {
+        [$orders, , $announced] = self::postgres();
+        $stop = new ReadingStop(self::at('2026-12-14T10:00:00Z'));
+
+        $orders->keepReadingStop($stop);
+        self::assertSame([], $announced());
+
+        $orders->keepReadingStop($stop, new Notification('a', 'Not read', null, '/orders', Urgency::Normal));
+        self::assertSame(['inventory.notification.requested order-mails'], $announced());
     }
 
     /** @param Closure(): array{Orders, Inventory, Closure(): list<string>} $adapter */

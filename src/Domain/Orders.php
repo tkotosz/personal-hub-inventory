@@ -67,6 +67,24 @@ interface Orders
     public function notify(Order $order, Notification $notification): void;
 
     /**
+     * Since when the mails are not read; null when they are.
+     *
+     * @throws RuntimeException
+     */
+    public function readingStop(): ?ReadingStop;
+
+    /**
+     * Keeps it in place of the one before, with the notification that tells of it
+     * (`inventory.notification.requested`) in the same transaction.
+     *
+     * @throws RuntimeException
+     */
+    public function keepReadingStop(ReadingStop $stop, ?Notification $tell = null): void;
+
+    /** @throws RuntimeException */
+    public function readingGoesOn(): void;
+
+    /**
      * Keeps a mail to be read; false when that mail was given before.
      *
      * @throws RuntimeException

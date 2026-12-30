@@ -7,14 +7,19 @@ namespace App\Infrastructure\Claude;
 use Anthropic\Beta\Messages\BetaMessage;
 use Anthropic\Beta\Messages\BetaTextBlock;
 use Anthropic\Client;
+use Anthropic\ContractSpendLimitReachedException;
 use Anthropic\Core\Exceptions\AnthropicException;
 use Anthropic\Core\Exceptions\APIStatusException;
 use Anthropic\Core\Exceptions\AuthenticationException;
+use Anthropic\Core\Exceptions\PaymentRequiredException;
+use Anthropic\Core\Exceptions\PermissionDeniedException;
+use Anthropic\EnforcedSpendLimitReachedException;
 use App\Domain\Currency;
 use App\Domain\MailReader;
 use App\Domain\NotAnOrder;
 use App\Domain\OrderMailFacts;
 use App\Domain\ReadingFailed;
+use App\Domain\ReadingNeeds;
 use App\Domain\WaitingMail;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use PersonalHub\Sdk\Connections\Connections;
@@ -53,20 +58,29 @@ final readonly class ClaudeMailReader implements MailReader
         try {
             $key = $this->connections->credential(self::PROVIDER)->fields['key'] ?? '';
             if ($key === '') {
-                return new ReadingFailed('The Anthropic connection has no key', true);
+                return new ReadingFailed('The Anthropic connection has no key', true, ReadingNeeds::Key);
             }
             $message = $this->ask($key, OrderMailPrompt::about($mail, $shops, $categories));
-        } catch (NoCredential | ConnectionsUnavailable $exception) {
+        } catch (NoCredential $exception) {
+            return new ReadingFailed($exception->getMessage(), true, ReadingNeeds::Key);
+        } catch (ConnectionsUnavailable $exception) {
             return new ReadingFailed($exception->getMessage(), true);
         } catch (AuthenticationException) {
             // maybe the owner gave a new one: asked for anew next time
             $this->connections->forget(self::PROVIDER);
 
-            return new ReadingFailed('Anthropic refused the key', true);
+            return new ReadingFailed('Anthropic refused the key', true, ReadingNeeds::Key);
         } catch (APIStatusException $exception) {
             $type = $exception->getType();
+            $needs = match (true) {
+                $exception instanceof PaymentRequiredException,
+                $exception instanceof EnforcedSpendLimitReachedException,
+                $exception instanceof ContractSpendLimitReachedException => ReadingNeeds::Credit,
+                $exception instanceof PermissionDeniedException => ReadingNeeds::Key,
+                default => null,
+            };
 
-            return new ReadingFailed('Anthropic answered ' . ($type ?? "HTTP {$exception->status}"), true);
+            return new ReadingFailed('Anthropic answered ' . ($type ?? "HTTP {$exception->status}"), true, $needs);
         } catch (AnthropicException) {
             return new ReadingFailed('Anthropic did not answer', true);
         }

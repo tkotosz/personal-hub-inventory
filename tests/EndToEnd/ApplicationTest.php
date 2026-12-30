@@ -216,7 +216,7 @@ final class ApplicationTest extends TestCase
         );
 
         self::assertSame([], array_values($problems));
-        self::assertCount(15, $names);
+        self::assertCount(18, $names);
     }
 
     /** @param array<string, mixed> $variables */

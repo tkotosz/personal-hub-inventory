@@ -127,6 +127,34 @@ mutation InventoryDelete($id: ID!)
   }
 }
 
+query InventoryOrder($id: ID!)
+@mcpTool(name: "inventory_order", description: "One order the owner made online, as the mails about it tell: shop, order number, days, status (ORDERED, SHIPPED, OUT_FOR_DELIVERY, READY_TO_PICK_UP, ARRIVED; closed: PUT_AWAY, CANCELED, NEVER_CAME), what was ordered, the parcels and the mails. isStray: known only from a courier's mail; mayBelongTo: the open orders it can be a part of. needsLook: its mails could not be read or do not add up. null when it is gone: merged into another order. In the admin app: /orders/<id>.") {
+  inventoryOrder(id: $id) {
+    id shop orderNumber orderedOn dueOn arrivedOn status isLate needsLook isStray closedAt
+    total { amount currency }
+    products { name quantity putAway }
+    parcels { number courier status pickupPlace pickupCode pickupLastDay }
+    mails { messageId subject sender kind receivedAt }
+    mayBelongTo { id shop orderNumber orderedOn }
+  }
+}
+
+mutation InventoryMergeOrder($id: ID!, $into: ID!)
+@mcpTool(name: "inventory_merge_order", description: "Says which order a stray belongs to (inventory_order: isStray, mayBelongTo): its parcels and mails go to the order `into`, and the stray is gone.") {
+  mergeOrder(id: $id, into: $into) {
+    order { id shop orderNumber status }
+    userErrors { path code message }
+  }
+}
+
+mutation InventoryCloseOrder($id: ID!, $as: InventoryOrderEnd!)
+@mcpTool(name: "inventory_close_order", description: "Closes an order with nothing of it put into the inventory: PUT_AWAY (it came, nothing stays), CANCELED or NEVER_CAME. The owner can open it again in the admin app.") {
+  closeOrder(id: $id, as: $as) {
+    order { id shop status closedAt }
+    userErrors { path code message }
+  }
+}
+
 mutation InventoryReadOrderMail($messageId: ID!, $sender: String, $address: String, $subject: String, $text: String, $attachments: [String!] = [], $receivedAt: String!)
 @mcpTool(name: "inventory_read_order_mail", description: "Gives a mail of the owner's mailbox (its fields as mail_get gives them) to the inventory, which reads what it says about an online order (ordered, shipped, delivered, …) and keeps the order for the owner. For the hub's rules: every new mail can be given. taken: WAITING (it is read within minutes), IGNORED (it names no order or parcel; nothing of it is kept) or KNOWN (it was given before; giving it again changes nothing).") {
   readOrderMail(input: { messageId: $messageId, sender: $sender, address: $address, subject: $subject, text: $text, attachments: $attachments, receivedAt: $receivedAt }) {
