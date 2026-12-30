@@ -83,8 +83,11 @@ final class AdminSubgraph
 {
     private ?Subgraph $subgraph = null;
 
-    public function __construct(private readonly Pipelines $pipelines, private readonly Shapes $shapes)
-    {
+    public function __construct(
+        private readonly Pipelines $pipelines,
+        private readonly Shapes $shapes,
+        private readonly OrderFields $orders,
+    ) {
     }
 
     public function subgraph(): Subgraph
@@ -101,6 +104,17 @@ final class AdminSubgraph
                 'Query.itemLocations' => fn (): array => $this->locations(),
                 'Query.warrantiesEnding' => fn (mixed $r, array $a): array => $this->deadlines($a),
                 'Query.itemSpending' => fn (mixed $r, array $a): array => $this->spending($a),
+                'Query.pendingOrders' => fn (): array => $this->orders->pending(),
+                'Query.inventoryOrder' => fn (mixed $r, array $a): ?array => $this->orders->order(self::id($a)),
+                'Query.closedOrders' => fn (mixed $r, array $a): array => $this->orders->closed($a),
+                'Mutation.readOrderMail' => fn (mixed $r, array $a): array => $this->orders->readMail($a),
+                'Mutation.addOrder' => fn (mixed $r, array $a): array => $this->orders->add($a),
+                'Mutation.updateOrder' => fn (mixed $r, array $a): array => $this->orders->update($a),
+                'Mutation.markOrderArrived' => fn (mixed $r, array $a): array => $this->orders->arrived($a),
+                'Mutation.putAwayOrder' => fn (mixed $r, array $a): array => $this->orders->putAway($a),
+                'Mutation.closeOrder' => fn (mixed $r, array $a): array => $this->orders->close($a),
+                'Mutation.reopenOrder' => fn (mixed $r, array $a): array => $this->orders->reopen($a),
+                'Mutation.mergeOrder' => fn (mixed $r, array $a): array => $this->orders->merge($a),
                 'Mutation.createPurchase' => fn (mixed $r, array $a): array => $this->createPurchase($a),
                 'Mutation.updatePurchase' => fn (mixed $r, array $a): array => $this->updatePurchase($a),
                 'Mutation.addPurchaseFile' => fn (mixed $r, array $a): array => $this->addPurchaseFile($a),
@@ -145,6 +159,9 @@ final class AdminSubgraph
             references: [
                 'Item' => fn (array $representation): ?array => $this->item(self::key($representation)),
                 'Purchase' => fn (array $representation): ?array => $this->purchase(self::key($representation)),
+                'InventoryOrder' => fn (array $representation): ?array => $this->orders->order(
+                    self::key($representation),
+                ),
             ],
         );
     }

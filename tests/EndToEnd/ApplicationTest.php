@@ -38,6 +38,7 @@ final class ApplicationTest extends TestCase
         self::assertSame(['status' => 'ok', 'checks' => ['database' => 'ok']], Responses::json($health));
         self::assertStringContainsString("inventory_outbox_pending 0\n", (string) $metrics->getBody());
         self::assertStringContainsString("inventory_items_in_use 0\n", (string) $metrics->getBody());
+        self::assertStringContainsString("inventory_order_mails_waiting 0\n", (string) $metrics->getBody());
         self::assertSame('application/graphql; charset=utf-8', $tools->getHeaderLine('content-type'));
         self::assertStringContainsString('@mcpTool(name: "inventory_find"', (string) $tools->getBody());
         self::assertNotSame('', $health->getHeaderLine('x-correlation-id'), 'the middleware ran');
@@ -115,6 +116,56 @@ final class ApplicationTest extends TestCase
         ]], Responses::json($item));
     }
 
+    public function testAnOrderArrivesAndIsPutAway(): void
+    {
+        $kernel = TestContainer::kernel();
+        self::query($kernel, <<<'GRAPHQL'
+            mutation {
+              addOrder(input: {
+                shop: "Bike Shop", orderNumber: "BS-1001", orderedOn: "2026-12-10",
+                products: [{ name: "Pedals", price: { amount: "24990" } }, { name: "Oil", keeps: false }]
+              }) { order { id } userErrors { code } }
+              readOrderMail(input: { messageId: "m1", subject: "Your order", receivedAt: "2026-12-14T07:00:00.000Z" }) {
+                taken
+              }
+            }
+            GRAPHQL);
+        $order = '01a27107-0000-7000-8000-000000000001';
+
+        $put = self::query($kernel, <<<'GRAPHQL'
+            mutation($id: ID!) {
+              markOrderArrived(id: $id) { order { status arrivedOn } }
+              putAwayOrder(input: { orderId: $id, items: [{ line: 0, item: { name: "Pedals" } }] }) {
+                order { status products { name putAway } purchase { orderNumber items { name acquiredOn } } }
+                userErrors { code }
+              }
+            }
+            GRAPHQL, ['id' => $order]);
+        $lists = self::query(
+            $kernel,
+            '{ pendingOrders { orders { id } mailsWaiting } closedOrders { totalCount nodes { id shop } } }',
+        );
+
+        self::assertSame(['data' => [
+            'markOrderArrived' => ['order' => ['status' => 'ARRIVED', 'arrivedOn' => '2026-12-14']],
+            'putAwayOrder' => [
+                'order' => [
+                    'status' => 'PUT_AWAY',
+                    'products' => [['name' => 'Pedals', 'putAway' => true], ['name' => 'Oil', 'putAway' => false]],
+                    'purchase' => [
+                        'orderNumber' => 'BS-1001',
+                        'items' => [['name' => 'Pedals', 'acquiredOn' => '2026-12-14']],
+                    ],
+                ],
+                'userErrors' => [],
+            ],
+        ]], Responses::json($put));
+        self::assertSame(['data' => [
+            'pendingOrders' => ['orders' => [], 'mailsWaiting' => 1],
+            'closedOrders' => ['totalCount' => 1, 'nodes' => [['id' => $order, 'shop' => 'Bike Shop']]],
+        ]], Responses::json($lists));
+    }
+
     public function testARefusedInputIsAUserError(): void
     {
         $answer = self::query(
@@ -165,7 +216,7 @@ final class ApplicationTest extends TestCase
         );
 
         self::assertSame([], array_values($problems));
-        self::assertCount(14, $names);
+        self::assertCount(15, $names);
     }
 
     /** @param array<string, mixed> $variables */

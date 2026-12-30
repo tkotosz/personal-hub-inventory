@@ -7,6 +7,10 @@ namespace App\Presentation\Cli\Worker;
 use AMQPChannel;
 use App\Application\PurgeItems\Data\PurgeRound;
 use App\Application\PurgeItems\PurgeItems;
+use App\Application\ReadOrderMails\Data\ReadingRound;
+use App\Application\ReadOrderMails\ReadOrderMails;
+use App\Application\SendOrderAlerts\Data\AlertRound;
+use App\Application\SendOrderAlerts\SendOrderAlerts;
 use App\Application\SendReminders\Data\ReminderRound;
 use App\Application\SendReminders\SendReminders;
 use App\Presentation\Events\HandleEvent;
@@ -30,10 +34,11 @@ use Turnout\Pipelines;
 
 /**
  * The worker's rounds, until asked to stop: once a minute the reminders due sent (into the
- * outbox), once a day the items deleted more than 30 days ago purged; then the outbox sent to
- * the broker, and the events waiting on the service's queue handled. A round that fails is logged
- * and the next one tries again (a broker restarting, a database busy). After each round it
- * reports, so a stop (Ctrl+C, SIGTERM from `docker stop`) ends it between rounds.
+ * outbox), the mails about orders read and what is due to be told of the orders sent, once a day
+ * the items deleted more than 30 days ago purged; then the outbox sent to the broker, and the
+ * events waiting on the service's queue handled. A round that fails is logged and the next one
+ * tries again (a broker restarting, a database busy). After each round it reports, so a stop
+ * (Ctrl+C, SIGTERM from `docker stop`) ends it between rounds.
  */
 final readonly class Work
 {
@@ -86,7 +91,7 @@ final readonly class Work
         }
     }
 
-    /** The scheduled jobs: the reminders due (every minute), the purge (once a day, and at the start). */
+    /** The scheduled jobs: every minute the reminders and the orders, once a day (and at the start) the purge. */
     private function scheduled(bool $newDay): void
     {
         $sent = $this->pipelines->run(SendReminders::class, new ReminderRound());
@@ -95,6 +100,7 @@ final readonly class Work
         } elseif ($sent->count > 0) {
             $this->logger->info('Reminders sent', ['count' => $sent->count]);
         }
+        $this->orders();
         if ($newDay) {
             $purged = $this->pipelines->run(PurgeItems::class, new PurgeRound());
             if ($purged instanceof BrokenPipe) {
@@ -102,6 +108,29 @@ final readonly class Work
             } else {
                 $this->logger->info('Purged deleted items', ['count' => $purged->count]);
             }
+        }
+    }
+
+    /** The mails about orders read (one is a request to Claude: some seconds), then what is due told. */
+    private function orders(): void
+    {
+        $read = $this->pipelines->run(ReadOrderMails::class, new ReadingRound());
+        if ($read instanceof BrokenPipe) {
+            $this->logger->error('Reading order mails failed: {message}', [
+                'message' => $read->exception->getMessage(),
+            ]);
+        } elseif ($read->stopped !== null) {
+            $this->logger->warning('Order mails wait: {reason}', ['reason' => $read->stopped]);
+        } elseif ($read->count > 0) {
+            $this->logger->info('Order mails read', ['count' => $read->count]);
+        }
+        $told = $this->pipelines->run(SendOrderAlerts::class, new AlertRound());
+        if ($told instanceof BrokenPipe) {
+            $this->logger->error('Sending order alerts failed: {message}', [
+                'message' => $told->exception->getMessage(),
+            ]);
+        } elseif ($told->count > 0) {
+            $this->logger->info('Order alerts sent', ['count' => $told->count]);
         }
     }
 

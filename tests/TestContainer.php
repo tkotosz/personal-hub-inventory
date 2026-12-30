@@ -6,9 +6,13 @@ namespace App\Tests;
 
 use App\Domain\Ids;
 use App\Domain\Inventory;
+use App\Domain\MailReader;
+use App\Domain\Orders;
 use App\Infrastructure\InMemory\InMemoryInventory;
+use App\Infrastructure\InMemory\InMemoryOrders;
 use App\Tests\Support\SequenceIds;
 use App\Tests\Support\TestClock;
+use App\Tests\Support\ToldMailReader;
 use DateTimeZone;
 use PDO;
 use Psr\Clock\ClockInterface;
@@ -20,7 +24,8 @@ use Turnout\Trace\Traces;
 
 /**
  * The application's own container (config/services.php, as the kernel boots it) with the in-memory
- * inventory in place of PostgreSQL, a clock the tests set, ids counted up from one, the owner's
+ * inventory and orders in place of PostgreSQL, a mail reader that says what the test told it, a clock
+ * the tests set, ids counted up from one, the owner's
  * time zone, and an SQLite database in memory with the tables health and metrics read: what the
  * application tests (Behat calls `create()` for each scenario, behat.php), the port tests and the
  * end-to-end tests run on. No broker: nothing here sends or takes events.
@@ -43,10 +48,16 @@ final class TestContainer
         $zone = new DateTimeZone('Europe/Budapest');
         $inventory = new InMemoryInventory($zone);
         $clock = new TestClock();
+        $orders = new InMemoryOrders($inventory);
+        $reader = new ToldMailReader();
 
         return Kernel::boot(dirname(__DIR__), [
             InMemoryInventory::class => $inventory,
             Inventory::class => $inventory,
+            InMemoryOrders::class => $orders,
+            Orders::class => $orders,
+            ToldMailReader::class => $reader,
+            MailReader::class => $reader,
             Ids::class => new SequenceIds(),
             TestClock::class => $clock,
             ClockInterface::class => $clock,
@@ -66,6 +77,7 @@ final class TestContainer
         $pdo = new PDO('sqlite::memory:', options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $pdo->exec('CREATE TABLE items (id TEXT PRIMARY KEY, status TEXT, deleted_at TEXT)');
         $pdo->exec('CREATE TABLE outbox (id TEXT PRIMARY KEY)');
+        $pdo->exec('CREATE TABLE order_mails (id TEXT PRIMARY KEY, read_at TEXT)');
 
         return $pdo;
     }

@@ -11,25 +11,46 @@ with its items and its papers. Each item has a timeline of notes, links and file
 warranty, manual, photo), and one category from the owner's flat list. Warranties and return windows remind through personal-hub's notifier; every item is
 a search document for personal-hub's search.
 
+An **order** is something bought online that has not come yet: the shop, its number, the products,
+its parcels and the mails that told of it. A rule of the hub gives each new mail to
+`readOrderMail`. One that names no order or parcel is not kept (`OrderWords`); the others wait in the
+database until the worker had them read by Claude (Anthropic's API, about 1.5 cents a mail), which
+says what happened (ordered, shipped, ready to pick up, delivered, canceled, …) and names the shop,
+the numbers, days and products. The mail's text is forgotten then; the order keeps its id, sender
+and subject. A mail finds its order by the order's number, the parcel's number, or the shop
+(`OrderMatching`); a courier's mail that could belong to several orders, or to none, becomes an
+order of its own (a stray), which the owner merges. Once it arrived, the owner puts away what
+stays: a purchase with its items, and the order is closed. Orders can be added by hand too.
+
 - **Admin GraphQL** at `/graphql/admin` (`schema/admin.graphql`): an item's and a purchase's page,
   items by category, status, location and words, deleted items, purchases, categories, locations,
   warranties ending, spending by category or year (per currency, never converted); creating
   purchases with their items, changing, marking gone, notes, links, files, categories,
-  deleting and restoring.
+  deleting and restoring; the orders on their way (below).
 - **Events** (CloudEvents through the outbox): `inventory.item.*`, `inventory.purchase.*`,
-  `inventory.notification.requested` (contract/notifications.md), `inventory.searchDocument.*`
+  `inventory.order.*` (`created`, `updated`, `arrived`, `closed`, `reopened`, `merged`; thin, the
+  id), `inventory.orderMail.settled` (a closed order's mail, by its id in the mailbox: a rule can
+  archive it), `inventory.notification.requested` (contract/notifications.md), `inventory.searchDocument.*`
   and `inventory.searchReindex.completed` (contract/search.md); it consumes
   `search.reindex.requested`.
 - **The worker** sends the outbox and handles events, sends the reminders due every minute
   (a warranty 30 and 7 days before it runs out, a return window 2 days before and on its last day,
-  at 09:00), and purges items deleted more than 30 days ago once a day.
+  at 09:00), has the waiting mails about orders read (at most 10 a minute) and tells what is due of
+  the orders (ready to pick up, the day before it goes back, delivered, late, canceled:
+  `OrderAlerts`), and purges items deleted more than 30 days ago once a day.
 - **Files** are not handled here: the admin app (or Claude, through files' tools) puts them in the
   files service, at `inventory/<item id>/<name>` or `inventory/purchases/<purchase id>/<name>`, or
   leaves one where it is (the inbox); the service records it with its role.
 - **Tools for Claude** in `mcp-tools/admin.graphql` (`inventory_find`, `inventory_add_purchase`, …);
-  `GET /health`, `GET /metrics` (`inventory_outbox_pending`, `inventory_items_in_use`).
+  `GET /health`, `GET /metrics` (`inventory_outbox_pending`, `inventory_items_in_use`,
+  `inventory_order_mails_waiting`: it does not drain when Claude cannot be asked, and the worker's log
+  says why).
 - **Settings**: `INVENTORY_TIME_ZONE` (days and reminders, `Europe/Budapest` by default),
   `INVENTORY_CURRENCY` (an amount given without a currency, `HUF` by default).
+- **The Anthropic key** comes from personal-hub's connections service (`public/connections.yaml`): the
+  owner enters it on the admin app's Connections screen and grants it to inventory. Without it the
+  mails wait and everything else works. The model, the instructions and the shape of the answer:
+  `src/Infrastructure/Claude/`.
 - **Money** is kept in minor units with its ISO 4217 currency, written in the API as a decimal
   string (`"412300.00"`: GraphQL's `Int` stops at 2 147 483 647).
 
@@ -50,7 +71,7 @@ They need only Docker. To run a checkout on a local personal-hub: `make dev serv
 
 ## The image
 
-`tkotosz/personal-hub-inventory:X.Y.Z`, published by the release `vX.Y.Z`. HTTP on port 8080: `/graphql/admin`, `/mcp-tools/admin.graphql`, `/health`, `/metrics`.
+`tkotosz/personal-hub-inventory:X.Y.Z`, published by the release `vX.Y.Z`. HTTP on port 8080: `/graphql/admin`, `/mcp-tools/admin.graphql`, `/connections.yaml`, `/health`, `/metrics`.
 
 | Setting | What it is |
 |---|---|
@@ -58,6 +79,8 @@ They need only Docker. To run a checkout on a local personal-hub: `make dev serv
 | `MESSAGE_BROKER_URL` | RabbitMQ with the events exchange, `amqp://user:password@host:5672/%2f` |
 | `INVENTORY_TIME_ZONE` | Whose days the reminders follow |
 | `INVENTORY_CURRENCY` | The currency of an amount given without one |
+| `SERVICE_TOKEN` | Its identity towards the connections service |
+| `CONNECTIONS_URL` | The connections service, `http://connections:8080` by default |
 | `OTEL_*` | OpenTelemetry's own settings; off without `OTEL_PHP_AUTOLOAD_ENABLED=true` |
 
 | Command | When |
@@ -98,11 +121,11 @@ Made from `personal-hub-turnout-starter`, the example replaced.
 ## Layout and tests
 
 As the Turnout skeleton (see `AGENTS.md`): `src/Domain/`, `src/Application/<UseCase>/` (and
-`Views/`, what the pages and lists read), `src/Infrastructure/` (PostgreSQL, in memory), and the
+`Views/`, what the pages and lists read), `src/Infrastructure/` (PostgreSQL, in memory, Claude), and the
 ways in: `src/Presentation/Http/`, `src/Presentation/Cli/` (`db:migrate`, `worker:run`) and
 `src/Presentation/Events/`. The five kinds of tests: `features/` (Behat: the business rules, one
-feature per part), `tests/Unit/` (money, partial dates, reminders, an update's fields),
-`tests/Ports/` (GraphQL and the events' way in), `tests/Contract/` (the store, in memory and
-PostgreSQL, search documents included), `tests/EndToEnd/` (the contract's endpoints, GraphQL,
+feature per part), `tests/Unit/` (money, partial dates, reminders, an update's fields, finding a mail's order),
+`tests/Ports/` (GraphQL and the events' way in), `tests/Contract/` (the stores, in memory and
+PostgreSQL, search documents included), `tests/Adapters/` (Claude's reader against stand-ins), `tests/EndToEnd/` (the contract's endpoints, GraphQL,
 the tool file against the schema); the layers and the conventions in
 `tests/Architecture/`.

@@ -126,3 +126,11 @@ mutation InventoryDelete($id: ID!)
     userErrors { path code message }
   }
 }
+
+mutation InventoryReadOrderMail($messageId: ID!, $sender: String, $address: String, $subject: String, $text: String, $attachments: [String!] = [], $receivedAt: String!)
+@mcpTool(name: "inventory_read_order_mail", description: "Gives a mail of the owner's mailbox (its fields as mail_get gives them) to the inventory, which reads what it says about an online order (ordered, shipped, delivered, …) and keeps the order for the owner. For the hub's rules: every new mail can be given. taken: WAITING (it is read within minutes), IGNORED (it names no order or parcel; nothing of it is kept) or KNOWN (it was given before; giving it again changes nothing).") {
+  readOrderMail(input: { messageId: $messageId, sender: $sender, address: $address, subject: $subject, text: $text, attachments: $attachments, receivedAt: $receivedAt }) {
+    taken
+    userErrors { path code message }
+  }
+}
