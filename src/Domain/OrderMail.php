@@ -8,7 +8,7 @@ use DateTimeImmutable;
 
 /**
  * A mail about an order, by its id in the owner's mailbox; its text is not kept. `settled`: the
- * order is closed, so the mail is announced as done with (it can leave the inbox).
+ * order holds what it said, so it is announced as done with (it can leave the inbox).
  */
 final readonly class OrderMail
 {

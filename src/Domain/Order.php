@@ -328,12 +328,20 @@ final class Order
         return $next;
     }
 
-    /** @return list<string> the mails to be done with now: the order is closed, and they are not announced yet */
+    /**
+     * The mails to be done with now: the order holds what they said, so the inbox need not. Those of an
+     * open order the owner has to look at wait until it is corrected or closed.
+     *
+     * @return list<string>
+     */
     public function mailsToSettle(): array
     {
-        $open = array_filter($this->mails, fn (OrderMail $m): bool => !$this->isOpen() && !$m->settled);
+        if ($this->isOpen() && $this->needsLook) {
+            return [];
+        }
+        $unsettled = array_filter($this->mails, static fn (OrderMail $m): bool => !$m->settled);
 
-        return array_values(array_map(static fn (OrderMail $m): string => $m->id, $open));
+        return array_values(array_map(static fn (OrderMail $m): string => $m->id, $unsettled));
     }
 
     /** With every mail announced as done with. */

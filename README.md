@@ -29,8 +29,8 @@ stays: a purchase with its items, and the order is closed. Orders can be added b
   deleting and restoring; the orders on their way (below).
 - **Events** (CloudEvents through the outbox): `inventory.item.*`, `inventory.purchase.*`,
   `inventory.order.*` (`created`, `updated`, `arrived`, `closed`, `reopened`, `merged`; thin, the
-  id), `inventory.orderMail.settled` (a closed order's mail, by its id in the mailbox: a rule can
-  archive it), `inventory.notification.requested` (contract/notifications.md), `inventory.searchDocument.*`
+  id), `inventory.orderMail.settled` (a mail its order holds, by its id in the mailbox: a rule can
+  archive it; not while the order needs a look), `inventory.notification.requested` (contract/notifications.md), `inventory.searchDocument.*`
   and `inventory.searchReindex.completed` (contract/search.md); it consumes
   `search.reindex.requested`.
 - **The worker** sends the outbox and handles events, sends the reminders due every minute
