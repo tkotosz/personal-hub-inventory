@@ -12,6 +12,7 @@ Feature: Order mails
     - An order that is in the inventory already is not made again.
     - A cancellation closes the order. A mail about nothing the owner waits for is forgotten.
     - A mail nobody can read is tried three times, then shown to the owner.
+    - A mail is settled once its order holds what it says; while the order needs a look, only once that is corrected or closed.
 
   Background:
     Given today is "2026-12-14 09:00"
@@ -26,6 +27,29 @@ Feature: Order mails
     When the mail is given again
     Then the mail is known already
     And 1 mail waits to be read
+
+  Scenario: A mail is settled as soon as its order holds it
+    Given a mail from "Bike Shop" on "2026-12-10 10:00" says:
+      | kind   | ordered |
+      | number | BS-1001 |
+    When the mails are read
+    Then the open orders are "Bike Shop"
+    And 1 mail is settled
+
+  Scenario: The mails of an order that needs a look stay until it is corrected
+    Given a mail from "Bike Shop" on "2026-12-10 10:00" says:
+      | kind     | ordered      |
+      | number   | BS-1001      |
+      | total    | 1000         |
+      | products | Pedals 24990 |
+    When the mails are read
+    Then the order from "Bike Shop" needs a look
+    And 0 mails are settled
+    When the owner corrects the order with:
+      | shop      | Bike Shop  |
+      | orderedOn | 2026-12-10 |
+      | total     | 24990      |
+    Then 1 mail is settled
 
   Scenario: From the order to the parcel
     Given a mail from "Bike Shop" on "2026-12-10 10:00" says:
@@ -90,6 +114,7 @@ Feature: Order mails
     Then there are 2 open orders
     And the order "BS-1002" has the parcels "SP778001"
     And the order "BS-1001" has the parcels ""
+    And 4 mails are settled
 
   Scenario: The courier names the shop's company
     Given a mail from "Northwind Trading Ltd." on "2026-12-10 08:00" says:

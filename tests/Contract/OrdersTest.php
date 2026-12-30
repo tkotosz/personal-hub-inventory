@@ -123,7 +123,7 @@ final class OrdersTest extends TestCase
         self::assertSame([], $orders->closedSince(self::at('2000-01-01T00:00:00Z')));
         self::assertNull($orders->order(self::B));
         self::assertNull($orders->order('not an id'));
-        self::assertSame(['inventory.order.created ' . self::A], $announced());
+        self::assertSame(['inventory.order.created ' . self::A], $announced(), 'it needs a look: its mail stays');
     }
 
     /** @param Closure(): array{Orders, Inventory, Closure(): list<string>} $adapter */
@@ -137,7 +137,10 @@ final class OrdersTest extends TestCase
         $orders->save($newer, 'created');
         self::assertSame([self::B, self::A], self::ids($orders->open()));
 
-        $closed = $older->closed(OrderStatus::Canceled, self::at('2026-12-14T10:00:00Z'));
+        $kept = $orders->order(self::A);
+        self::assertNotNull($kept);
+        self::assertSame([], $kept->mailsToSettle(), 'each mail is settled once');
+        $closed = $kept->closed(OrderStatus::Canceled, self::at('2026-12-14T10:00:00Z'));
         self::assertInstanceOf(Order::class, $closed);
         $orders->save($closed, 'closed');
 
@@ -145,13 +148,15 @@ final class OrdersTest extends TestCase
         self::assertSame([self::A], self::ids($orders->closedSince(self::at('2026-12-14T10:00:00Z'))));
         self::assertSame([], $orders->closedSince(self::at('2026-12-14T10:00:01Z')));
         self::assertSame(
-            ['inventory.order.closed ' . self::A, 'inventory.orderMail.settled m1'],
-            array_slice($announced(), 2),
+            [
+                'inventory.order.created ' . self::A,
+                'inventory.orderMail.settled m1',
+                'inventory.order.created ' . self::B,
+                'inventory.orderMail.settled m2',
+                'inventory.order.closed ' . self::A,
+            ],
+            $announced(),
         );
-
-        $kept = $orders->order(self::A);
-        self::assertNotNull($kept);
-        self::assertSame([], $kept->mailsToSettle(), 'each mail is settled once');
     }
 
     /** @param Closure(): array{Orders, Inventory, Closure(): list<string>} $adapter */
@@ -164,13 +169,16 @@ final class OrdersTest extends TestCase
         $orders->save($order, 'created');
         $orders->save($stray, 'created');
 
-        $orders->merge($order->with($stray, self::at('2026-12-14T10:00:00Z')), $stray);
+        [$keptStray, $kept] = [$orders->order(self::B), $orders->order(self::A)];
+        self::assertNotNull($kept);
+        self::assertNotNull($keptStray);
+        $orders->merge($kept->with($keptStray, self::at('2026-12-14T10:00:00Z')), $keptStray);
 
         self::assertNull($orders->order(self::B));
         self::assertCount(2, $orders->order(self::A)->mails ?? []);
         self::assertSame(
             ['inventory.order.merged ' . self::B, 'inventory.order.updated ' . self::A],
-            array_slice($announced(), 2),
+            array_slice($announced(), 4),
         );
     }
 

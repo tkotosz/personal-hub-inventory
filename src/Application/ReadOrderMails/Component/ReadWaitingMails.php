@@ -94,7 +94,9 @@ final readonly class ReadWaitingMails
         }
         $stray = OrderMatching::strayOf($told, $facts, $orders);
         if ($stray !== null) {
-            $this->orders->merge($told->with($stray, $now), $stray);
+            // as it was kept: its mails are settled already
+            $saved = $this->orders->order($told->id) ?? $told;
+            $this->orders->merge($saved->with($stray, $now), $stray);
         }
     }
 

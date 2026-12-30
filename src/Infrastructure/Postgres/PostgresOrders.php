@@ -145,7 +145,7 @@ final readonly class PostgresOrders implements Orders
         $this->execute('UPDATE order_mails SET mail = NULL, read_at = now() WHERE id = ?', [$mail->id]);
     }
 
-    /** Kept, announced, and its mails settled once it is closed. */
+    /** Kept, announced, and the mails it holds settled. */
     private function write(Order $order, string $event): void
     {
         $settled = $order->mailsToSettle();

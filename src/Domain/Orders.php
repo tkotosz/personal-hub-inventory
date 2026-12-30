@@ -9,9 +9,9 @@ use RuntimeException;
 
 /**
  * Where the orders and the mails waiting to be read are kept. Every change of an order is announced
- * in the same transaction: `inventory.order.<event>` (thin, the id); and once an order is closed,
- * each of its mails as `inventory.orderMail.settled` (the mail's id in the owner's mailbox), so a
- * rule can take it out of the inbox. It can be down, as a database can: that throws.
+ * in the same transaction: `inventory.order.<event>` (thin, the id); and each of its mails, once, as
+ * `inventory.orderMail.settled` (the mail's id in the owner's mailbox) when the order holds what it
+ * said, so a rule can take it out of the inbox. It can be down, as a database can: that throws.
  */
 interface Orders
 {

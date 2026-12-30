@@ -10,7 +10,6 @@ Feature: Orders
     - What stays becomes a purchase with its items, by default from the day the order arrived; the order is closed.
     - When the rest is still to come the order stays open, and the rest goes to the same purchase.
     - An order closed without anything put away can be opened again.
-    - Once an order is closed its mails are settled, each once.
 
   Background:
     Given today is "2026-12-14 09:00"
