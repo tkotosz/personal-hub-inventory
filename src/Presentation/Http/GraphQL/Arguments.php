@@ -26,6 +26,21 @@ final readonly class Arguments
         return is_int($args[$name] ?? null) ? $args[$name] : null;
     }
 
+    /** @param array<string, mixed> $args */
+    public static function bool(array $args, string $name): ?bool
+    {
+        return is_bool($args[$name] ?? null) ? $args[$name] : null;
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return list<string>
+     */
+    public static function strings(array $args, string $name): array
+    {
+        return array_values(array_filter(is_array($args[$name] ?? null) ? $args[$name] : [], is_string(...)));
+    }
+
     /**
      * @param array<string, mixed> $args
      * @return array<string, mixed>
@@ -98,12 +113,23 @@ final readonly class Arguments
      */
     public static function items(array $input): array
     {
-        $items = [];
-        foreach (is_array($input['items'] ?? null) ? $input['items'] : [] as $item) {
-            $items[] = self::item(is_array($item) ? self::named($item) : []);
+        return array_map(self::item(...), self::inputs($input, 'items'));
+    }
+
+    /**
+     * A list of input objects.
+     *
+     * @param array<string, mixed> $input
+     * @return list<array<string, mixed>>
+     */
+    public static function inputs(array $input, string $name): array
+    {
+        $inputs = [];
+        foreach (is_array($input[$name] ?? null) ? $input[$name] : [] as $one) {
+            $inputs[] = is_array($one) ? self::named($one) : [];
         }
 
-        return $items;
+        return $inputs;
     }
 
     /** @param array<string, mixed> $input */

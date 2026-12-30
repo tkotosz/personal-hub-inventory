@@ -1,0 +1,11 @@
+# What inventory needs of personal-hub's connections service (its contract/connections.md): the
+# owner gives an Anthropic API key on the admin app's Connections screen and grants it to inventory.
+uses:
+  # reading the mails about orders with Claude
+  anthropic: {}
+providers:
+  anthropic:
+    name: Anthropic (Claude API)
+    kind: fields
+    fields:
+      - { name: key, label: API key, secret: true }

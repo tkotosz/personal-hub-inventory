@@ -291,7 +291,7 @@ final class Shapes
      * @param list<array<string, mixed>> $nodes
      * @return array<string, mixed>
      */
-    private static function connection(array $nodes, bool $hasNextPage, int $totalCount, int $offset): array
+    public static function connection(array $nodes, bool $hasNextPage, int $totalCount, int $offset): array
     {
         return [
             'nodes' => $nodes,

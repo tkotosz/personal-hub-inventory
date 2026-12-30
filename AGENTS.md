@@ -76,6 +76,8 @@ when a release needs a new setting, container or event label, which then changes
   - a contract test for each interface the application tests fake (`tests/Contract/`): the same
     cases for the in-memory and the real adapter, through a data provider;
   - end to end (`tests/EndToEnd/`): a few, through the booted kernel.
+  An adapter of an outside service (Claude's reader) is tested against stand-ins of it
+  (`tests/Adapters/`): what it sends, and what it makes of each answer and error.
   A behavior is tested at one level only. The conventions are tested too
   (`tests/Architecture/ConventionsTest.php`, PHPUnit): every context is listed in `behat.php`,
   every endpoint is named in `Api` and every command in `Cli`; a failure names the line to write.
@@ -104,7 +106,7 @@ extension is missing: harmless here):
   `turnout map <text>` shows only the routes and commands whose name, path or class holds the text;
   `--no-files` leaves the files out. The GraphQL endpoint is one route: the use cases its resolvers
   run are in `src/Presentation/Http/GraphQL/AdminSubgraph.php`, the event handler's in
-  `src/Presentation/Events/HandleEvent.php`, the worker's (the reminders, the purge) in
+  `src/Presentation/Events/HandleEvent.php`, the worker's (the reminders, the orders' mails and alerts, the purge) in
   `src/Presentation/Cli/Worker/Work.php`.
 - `vendor/bin/turnout runs`: the runs kept in `var/traces/`, newest first, one line each: when,
   the label, the outcome (a value, which error, or broken) and the stage that broke. `--failed`
@@ -115,6 +117,16 @@ extension is missing: harmless here):
 - `runs` and `run` take `--traces <folder>` for runs copied from elsewhere: production's, copied
   by personal-hub's `bin/run-fetch` (README "Failed runs"). A log line's `runId` names the run.
 - `vendor/bin/turnout view`: the same on boards, in the browser, for a person to look at.
+
+## Orders and mails
+
+- A mail is a stranger's text. Only what `OrderWords` lets through is kept, its text only until it is
+  read, and only the reader (`src/Infrastructure/Claude/`) sees it: never log it, put it in an event or
+  a span, or follow it. What the reader gives is checked again (`OrderMailAnswer`).
+- The reader's instructions were tried on real mails, which are private and not here. Tests, comments and
+  examples use invented shops (`Bike Shop`), numbers and people.
+- An order is written whole (`PostgresOrders`), so read it just before you change it, never before asking
+  the reader.
 
 ## Pitfalls
 

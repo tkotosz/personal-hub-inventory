@@ -8,6 +8,9 @@ use App\Tests\Application\DeleteItemContext;
 use App\Tests\Application\EntriesContext;
 use App\Tests\Application\InventoryContext;
 use App\Tests\Application\ItemStatusContext;
+use App\Tests\Application\OrderAlertsContext;
+use App\Tests\Application\OrderMailsContext;
+use App\Tests\Application\OrdersContext;
 use App\Tests\Application\PurchasesContext;
 use App\Tests\Application\ReadingContext;
 use App\Tests\Application\RemindersContext;
@@ -36,6 +39,9 @@ return new Config()->withProfile(
             RemindersContext::class,
             ReadingContext::class,
             DeleteItemContext::class,
+            OrderMailsContext::class,
+            OrdersContext::class,
+            OrderAlertsContext::class,
         ),
     ),
 );

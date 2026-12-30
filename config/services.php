@@ -6,9 +6,13 @@ use App\Application\Shared\DefaultCurrency;
 use App\Domain\Currency;
 use App\Domain\Ids;
 use App\Domain\Inventory;
+use App\Domain\MailReader;
+use App\Domain\Orders;
+use App\Infrastructure\Claude\ClaudeMailReader;
 use App\Infrastructure\Events\CorrelationIdExtension;
 use App\Infrastructure\Postgres\Connection;
 use App\Infrastructure\Postgres\PostgresInventory;
+use App\Infrastructure\Postgres\PostgresOrders;
 use App\Infrastructure\Uuid7Ids;
 use App\Presentation\Cli\Cli;
 use App\Presentation\Http\Api;
@@ -18,13 +22,17 @@ use Monolog\Handler\StreamHandler;
 use Monolog\Level;
 use Monolog\Logger;
 use Monolog\LogRecord;
+use Nyholm\Psr7\Factory\Psr17Factory;
 use OpenTelemetry\API\Globals;
 use PersonalHub\Sdk\Actor\Actor;
 use PersonalHub\Sdk\Actor\ActorExtension;
+use PersonalHub\Sdk\Connections\Connections;
 use PersonalHub\Sdk\Correlation\CorrelationId;
 use PersonalHub\Sdk\Logging\LogContext;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\HttpClient\HttpClient;
+use Symfony\Component\HttpClient\Psr18Client;
 use Tkotosz\CloudEventsOutbox\Amqp\AmqpUrl;
 use Tkotosz\CloudEventsOutbox\EventRecorder;
 use Tkotosz\CloudEventsOutbox\Pdo\Deduplication;
@@ -64,6 +72,7 @@ return [
     // in the owner's time zone (INVENTORY_TIME_ZONE, Europe/Budapest by default); an amount given
     // without a currency in the owner's (INVENTORY_CURRENCY, HUF by default)
     Inventory::class => PostgresInventory::class,
+    Orders::class => PostgresOrders::class,
     Ids::class => Uuid7Ids::class,
     ClockInterface::class => SystemClock::class,
     DateTimeZone::class => static fn (Container $c): DateTimeZone => new DateTimeZone(
@@ -77,6 +86,20 @@ return [
 
         return new DefaultCurrency($currency);
     },
+
+    // the mails about orders read by Claude, with the Anthropic key the owner gave the hub's
+    // connections service (public/connections.yaml); nothing of either is logged or traced
+    MailReader::class => static fn (Container $c): MailReader => new ClaudeMailReader(
+        new Connections(
+            HttpClient::create(),
+            // without one connections refuses, and the mails wait: the rest of the service runs
+            $c->get(Environment::class)->variable('SERVICE_TOKEN') ?? '',
+            $c->get(ClockInterface::class),
+            $c->get(Environment::class)->variable('CONNECTIONS_URL') ?? 'http://connections:8080',
+        ),
+        new Psr18Client(HttpClient::create(['timeout' => 60, 'max_duration' => 120]), new Psr17Factory()),
+        $c->get(DefaultCurrency::class)->currency,
+    ),
 
     // events: recorded in the outbox table in the change's transaction, with the trace and the
     // request's correlation id; handled once per event (Deduplication)

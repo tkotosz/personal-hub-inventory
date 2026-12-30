@@ -7,6 +7,7 @@ namespace App\Tests\Architecture;
 use BackedEnum;
 use Closure;
 use DateInterval;
+use DateMalformedStringException;
 use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
@@ -19,6 +20,7 @@ use PHPat\Selector\Selector;
 use PHPat\Test\Builder\Rule;
 use PHPat\Test\PHPat;
 use Psr\Clock\ClockInterface;
+use Psr\Http\Client\ClientInterface;
 use RuntimeException;
 use Throwable;
 use Turnout\Pipeline\DomainError;
@@ -75,6 +77,8 @@ final class Layers
                 Selector::classname(RuntimeException::class),
                 Selector::classname(DateTimeImmutable::class),
                 Selector::classname(DateTimeZone::class),
+                // a time given that is none
+                Selector::classname(DateMalformedStringException::class),
                 // the time, from the clock the container gives
                 Selector::classname(ClockInterface::class),
                 // words compared without accents (search)
@@ -103,6 +107,11 @@ final class Layers
                 Selector::classname(Throwable::class),
                 Selector::classname(JsonException::class),
                 Selector::classname(Closure::class),
+                // the mails' reader: the Claude API with the owner's key, from the connections service
+                Selector::inNamespace('Anthropic'),
+                Selector::inNamespace('PersonalHub\Sdk\Connections'),
+                Selector::inNamespace('Nyholm\Psr7'),
+                Selector::classname(ClientInterface::class),
                 // the clock, for new ids
                 Selector::classname(ClockInterface::class),
                 Selector::classname(DateTimeImmutable::class),
