@@ -120,7 +120,7 @@ final readonly class Work
                 'message' => $read->exception->getMessage(),
             ]);
         } elseif ($read->stopped !== null) {
-            $this->logger->warning('Order mails wait: {reason}', ['reason' => $read->stopped]);
+            $this->logger->warning('Order mails wait: {reason}', ['reason' => $read->stopped->reason]);
         } elseif ($read->count > 0) {
             $this->logger->info('Order mails read', ['count' => $read->count]);
         }

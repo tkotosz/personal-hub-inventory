@@ -8,6 +8,7 @@ use App\Domain\Notification;
 use App\Domain\Order;
 use App\Domain\Orders;
 use App\Domain\Purchase;
+use App\Domain\ReadingStop;
 use App\Domain\WaitingMail;
 use DateTimeImmutable;
 
@@ -22,6 +23,8 @@ final class InMemoryOrders implements Orders
 
     /** @var array<string, WaitingMail|null> by the mail's id; null once it was read */
     private array $mails = [];
+
+    private ?ReadingStop $stop = null;
 
     public function __construct(private readonly InMemoryInventory $inventory)
     {
@@ -88,6 +91,24 @@ final class InMemoryOrders implements Orders
     {
         $this->orders[$order->id] = ($this->orders[$order->id] ?? $order)->withNotified($notification->dedupeKey);
         $this->inventory->notifications[] = $notification;
+    }
+
+    public function readingStop(): ?ReadingStop
+    {
+        return $this->stop;
+    }
+
+    public function keepReadingStop(ReadingStop $stop, ?Notification $tell = null): void
+    {
+        $this->stop = $stop;
+        if ($tell !== null) {
+            $this->inventory->notifications[] = $tell;
+        }
+    }
+
+    public function readingGoesOn(): void
+    {
+        $this->stop = null;
     }
 
     public function addMail(WaitingMail $mail): bool

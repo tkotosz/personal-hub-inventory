@@ -296,3 +296,70 @@ Feature: Order mails
     Given the reader can be asked again
     When the mails are read
     Then the open orders are "Bike Shop"
+
+  Rule: The owner is told once when the mails are not read
+
+    Background:
+      Given a mail from "Bike Shop" on "2026-12-14 08:00" says:
+        | kind   | ordered |
+        | number | BS-1001 |
+
+    Scenario: No credit is left
+      Given now is "2026-12-14 09:00"
+      And the reader has no credit left
+      When the mails are read
+      Then the owner is told "Order mails are not read: no API credit"
+      And the alert says "1 mail waits. They are read by themselves once Anthropic has credit again."
+      And a tap on it opens "/orders"
+      Given now is "2026-12-15 09:00"
+      When the mails are read
+      Then nothing is told
+      Given the reader can be asked again
+      When the mails are read
+      Then the open orders are "Bike Shop"
+      And nothing is told
+
+    Scenario: It happens again another time
+      Given now is "2026-12-14 09:00"
+      And the reader has no credit left
+      And the mails were read
+      And the reader can be asked again
+      And the mails were read
+      And now is "2026-12-20 09:00"
+      And a mail "Your order BS-1002" came from "Bike Shop"
+      And the reader has no credit left
+      When the mails are read
+      Then the owner is told "Order mails are not read: no API credit"
+
+    Scenario: The key is refused
+      Given now is "2026-12-14 09:00"
+      And the reader refuses the key
+      When the mails are read
+      Then the owner is told "Order mails are not read: Anthropic key"
+      And a tap on it opens "/connections"
+
+    Scenario: What may pass by itself is told only when it lasts
+      Given now is "2026-12-14 09:00"
+      And the reader cannot be asked
+      When the mails are read
+      Then nothing is told
+      Given now is "2026-12-14 11:59"
+      When the mails are read
+      Then nothing is told
+      Given now is "2026-12-14 12:00"
+      When the mails are read
+      Then the owner is told "Order mails are not read"
+      And the alert says "1 mail waits, for 3 hours now. Anthropic did not answer."
+      Given now is "2026-12-14 18:00"
+      When the mails are read
+      Then nothing is told
+
+    Scenario: Something the owner can help with is told also after an error that lasted
+      Given now is "2026-12-14 09:00"
+      And the reader cannot be asked
+      And the mails were read
+      And now is "2026-12-14 12:00"
+      And the mails were read
+      And the reader has no credit left
+      When the mails are read
+      Then the owner is told "Order mails are not read: no API credit"

@@ -37,7 +37,8 @@ stays: a purchase with its items, and the order is closed. Orders can be added b
   (a warranty 30 and 7 days before it runs out, a return window 2 days before and on its last day,
   at 09:00), has the waiting mails about orders read (at most 10 a minute) and tells what is due of
   the orders (ready to pick up, the day before it goes back, delivered, late, canceled:
-  `OrderAlerts`), and purges items deleted more than 30 days ago once a day.
+  `OrderAlerts`), tells once when the mails cannot be read (at once without credit or a key that
+  works, else after 3 hours: `ReadingStop`), and purges items deleted more than 30 days ago once a day.
 - **Files** are not handled here: the admin app (or Claude, through files' tools) puts them in the
   files service, at `inventory/<item id>/<name>` or `inventory/purchases/<purchase id>/<name>`, or
   leaves one where it is (the inbox); the service records it with its role.

@@ -16,6 +16,7 @@ use App\Domain\Day;
 use App\Domain\OrderMailFacts;
 use App\Domain\OrderMailKind;
 use App\Domain\ReadingFailed;
+use App\Domain\ReadingNeeds;
 use App\Infrastructure\InMemory\InMemoryInventory;
 use App\Infrastructure\InMemory\InMemoryOrders;
 use App\Tests\Support\ToldMailReader;
@@ -99,6 +100,18 @@ final class OrderMailsContext implements Context
         $this->reader->always = new ReadingFailed('Anthropic did not answer', true);
     }
 
+    #[Given('the reader has no credit left')]
+    public function noCredit(): void
+    {
+        $this->reader->always = new ReadingFailed('Anthropic answered billing_error', true, ReadingNeeds::Credit);
+    }
+
+    #[Given('the reader refuses the key')]
+    public function noKey(): void
+    {
+        $this->reader->always = new ReadingFailed('Anthropic refused the key', true, ReadingNeeds::Key);
+    }
+
     #[Given('the reader can be asked again')]
     public function readerBack(): void
     {
@@ -153,7 +166,7 @@ final class OrderMailsContext implements Context
     #[Then('the reading stopped')]
     public function stopped(): void
     {
-        Assert::same($this->read?->stopped, 'Anthropic did not answer');
+        Assert::same($this->read?->stopped?->reason, 'Anthropic did not answer');
     }
 
     #[Then(':count mail is settled')]

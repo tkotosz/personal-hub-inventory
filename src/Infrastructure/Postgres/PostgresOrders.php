@@ -9,6 +9,7 @@ use App\Domain\Notification;
 use App\Domain\Order;
 use App\Domain\Orders;
 use App\Domain\Purchase;
+use App\Domain\ReadingStop;
 use App\Domain\WaitingMail;
 use Closure;
 use DateTimeImmutable;
@@ -20,9 +21,9 @@ use Tkotosz\CloudEventsOutbox\EventRecorder;
 use function Safe\preg_match;
 
 /**
- * The orders in the service's PostgreSQL database (`migrations/003-orders.sql`). A change and its
- * events are saved in one transaction, as in `PostgresInventory`, whose own transaction joins this
- * one when things are put away.
+ * The orders in the service's PostgreSQL database (`migrations/003-orders.sql`,
+ * `004-reading-stop.sql`). A change and its events are saved in one transaction, as in
+ * `PostgresInventory`, whose own transaction joins this one when things are put away.
  */
 final readonly class PostgresOrders implements Orders
 {
@@ -94,6 +95,32 @@ final readonly class PostgresOrders implements Orders
             );
             $this->events->record('inventory.notification.requested', $order->id, $notification->data());
         });
+    }
+
+    public function readingStop(): ?ReadingStop
+    {
+        $row = $this->select('SELECT ' . OrderRows::STOP_COLUMNS . ' FROM order_reading_stop')[0] ?? null;
+
+        return $row === null ? null : OrderRows::stop($row);
+    }
+
+    public function keepReadingStop(ReadingStop $stop, ?Notification $tell = null): void
+    {
+        $this->transaction(function () use ($stop, $tell): void {
+            $this->execute(
+                'INSERT INTO order_reading_stop (since, told) VALUES (?, ?) '
+                . 'ON CONFLICT (only_one) DO UPDATE SET since = EXCLUDED.since, told = EXCLUDED.told',
+                [InventoryRows::time($stop->since), $stop->told],
+            );
+            if ($tell !== null) {
+                $this->events->record('inventory.notification.requested', 'order-mails', $tell->data());
+            }
+        });
+    }
+
+    public function readingGoesOn(): void
+    {
+        $this->execute('DELETE FROM order_reading_stop', []);
     }
 
     public function addMail(WaitingMail $mail): bool

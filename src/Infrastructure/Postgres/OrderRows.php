@@ -14,6 +14,7 @@ use App\Domain\OrderMailKind;
 use App\Domain\OrderStatus;
 use App\Domain\Parcel;
 use App\Domain\ParcelStatus;
+use App\Domain\ReadingStop;
 use App\Domain\WaitingMail;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -45,6 +46,8 @@ final readonly class OrderRows
     public const string MAIL_COLUMNS = 'id, mail, attempts, '
         . "to_char(received_at AT TIME ZONE 'UTC', " . self::TEXT . ') AS received_at, '
         . "to_char(next_try_at AT TIME ZONE 'UTC', " . self::TEXT . ') AS next_try_at';
+
+    public const string STOP_COLUMNS = "to_char(since AT TIME ZONE 'UTC', " . self::TEXT . ') AS since, told';
 
     /** @return array<string, string|int|null> */
     public static function orderRow(Order $order): array
@@ -129,6 +132,12 @@ final readonly class OrderRows
             self::number($row, 'attempts') ?? 0,
             self::needed(self::moment($row, 'next_try_at'), 'next_try_at'),
         );
+    }
+
+    /** @param array<array-key, mixed> $row */
+    public static function stop(array $row): ReadingStop
+    {
+        return new ReadingStop(self::needed(self::moment($row, 'since'), 'since'), self::text($row, 'told'));
     }
 
     /** @return array<string, string|int|bool|null> */

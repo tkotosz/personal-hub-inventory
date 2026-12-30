@@ -10,6 +10,7 @@ use App\Domain\OrderLine;
 use App\Domain\OrderMailFacts;
 use App\Domain\OrderMailKind;
 use App\Domain\ReadingFailed;
+use App\Domain\ReadingNeeds;
 use App\Domain\WaitingMail;
 use App\Infrastructure\Claude\ClaudeMailReader;
 use App\Tests\Support\TestClock;
@@ -153,24 +154,48 @@ final class ClaudeMailReaderTest extends TestCase
     }
 
     #[DataProvider('errors')]
-    public function testAnErrorOfTheApiSaysNothingAboutTheMail(int $status, string $type, string $reason): void
-    {
+    public function testAnErrorOfTheApiSaysNothingAboutTheMail(
+        int $status,
+        string $type,
+        string $reason,
+        ?ReadingNeeds $needs = null,
+        ?string $code = null,
+    ): void {
         $failed = $this->read(new MockResponse(
-            json_encode(['type' => 'error', 'error' => ['type' => $type, 'message' => 'About the key-of-the-owner']]),
+            json_encode(['type' => 'error', 'error' => [
+                'type' => $type,
+                'message' => 'About the key-of-the-owner',
+                'details' => $code === null ? null : ['error_code' => $code],
+            ]]),
             [
                 'http_code' => $status,
                 'response_headers' => ['content-type' => 'application/json', 'retry-after-ms' => '1'],
             ],
         ));
 
-        self::assertEquals(new ReadingFailed($reason, true), $failed);
+        self::assertEquals(new ReadingFailed($reason, true, $needs), $failed);
     }
 
-    /** @return iterable<string, array{int, string, string}> */
+    /** @return iterable<string, array{int, string, string, 3?: ReadingNeeds|null, 4?: string}> */
     public static function errors(): iterable
     {
-        yield 'the key' => [401, 'authentication_error', 'Anthropic refused the key'];
-        yield 'no credit' => [402, 'billing_error', 'Anthropic answered billing_error'];
+        yield 'the key' => [401, 'authentication_error', 'Anthropic refused the key', ReadingNeeds::Key];
+        yield 'the key\'s rights' => [
+            403,
+            'permission_error',
+            'Anthropic answered permission_error',
+            ReadingNeeds::Key,
+        ];
+        yield 'no credit' => [402, 'billing_error', 'Anthropic answered billing_error', ReadingNeeds::Credit];
+        foreach (['enforced_spend_limit_reached', 'contract_spend_limit_reached'] as $code) {
+            yield $code => [
+                429,
+                'rate_limit_error',
+                'Anthropic answered rate_limit_error',
+                ReadingNeeds::Credit,
+                $code,
+            ];
+        }
         yield 'too many' => [429, 'rate_limit_error', 'Anthropic answered rate_limit_error'];
         yield 'busy' => [529, 'overloaded_error', 'Anthropic answered overloaded_error'];
     }
@@ -190,6 +215,7 @@ final class ClaudeMailReaderTest extends TestCase
 
         self::assertInstanceOf(ReadingFailed::class, $failed);
         self::assertTrue($failed->forNow);
+        self::assertSame(ReadingNeeds::Key, $failed->needs);
         self::assertSame([], $this->sent);
     }
 

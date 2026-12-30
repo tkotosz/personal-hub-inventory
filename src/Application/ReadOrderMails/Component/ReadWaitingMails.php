@@ -59,7 +59,7 @@ final readonly class ReadWaitingMails
             $shops = array_map(static fn (Order $o): string => $o->shop, $this->orders->open());
             $read = $this->reader->read($mail, array_values(array_unique($shops)), $categories);
             if ($read instanceof ReadingFailed && $read->forNow) {
-                return new MailsRead($count, $read->reason);
+                return new MailsRead($count, $read);
             }
             match (true) {
                 $read instanceof OrderMailFacts => $this->keep($read, $mail),
