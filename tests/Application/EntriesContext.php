@@ -52,6 +52,23 @@ final class EntriesContext implements Context
         $this->add(new NewEntry($this->last->item($name), 'LINK', url: $url, title: $title));
     }
 
+    #[Given('the owner added the link :url titled :title to :name')]
+    public function addedLink(string $url, string $title, string $name): void
+    {
+        $this->addLink($url, $title, $name);
+        Assert::isInstanceOf($this->last->value, AddedEntry::class);
+    }
+
+    #[When('the owner removes the link :url of :name')]
+    public function removeLink(string $url, string $name): void
+    {
+        foreach ($this->view($name)->entries as $entry) {
+            if ($entry->url === $url) {
+                $this->last->value = $this->pipelines->run(RemoveItemEntry::class, new EntryRemoval($entry->id));
+            }
+        }
+    }
+
     #[When('the owner adds the file :path as :role to :name')]
     public function addFile(string $path, string $role, string $name): void
     {

@@ -7,6 +7,7 @@ namespace App\Presentation\Http\GraphQL;
 use App\Application\Shared\ItemInput;
 use App\Application\Shared\MoneyInput;
 use App\Application\Shared\PurchaseInput;
+use App\Application\Shared\WeightInput;
 
 /**
  * GraphQL's arguments read into the use cases' inputs. GraphQL has checked their types already;
@@ -24,6 +25,14 @@ final readonly class Arguments
     public static function int(array $args, string $name): ?int
     {
         return is_int($args[$name] ?? null) ? $args[$name] : null;
+    }
+
+    /** @param array<string, mixed> $args */
+    public static function float(array $args, string $name): ?float
+    {
+        $value = $args[$name] ?? null;
+
+        return is_float($value) || is_int($value) ? (float) $value : null;
     }
 
     /** @param array<string, mixed> $args */
@@ -89,7 +98,18 @@ final readonly class Arguments
             self::int($input, 'warrantyMonths'),
             self::string($input, 'warrantyNote'),
             self::string($input, 'returnBy'),
+            self::weight($input, 'weight'),
+            self::string($input, 'about'),
         );
+    }
+
+    /** @param array<string, mixed> $input */
+    public static function weight(array $input, string $name): ?WeightInput
+    {
+        $weight = self::input($input, $name);
+        $grams = self::int($weight, 'grams');
+
+        return $grams === null ? null : new WeightInput($grams, self::string($weight, 'from') ?? '');
     }
 
     /** @param array<string, mixed> $input */

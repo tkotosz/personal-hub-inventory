@@ -22,6 +22,7 @@ use App\Domain\PartialDate;
 use App\Domain\Purchase;
 use App\Domain\PurchaseFacts;
 use App\Domain\PurchaseFile;
+use App\Domain\Weight;
 use DateTimeImmutable;
 use DateTimeZone;
 use RuntimeException;
@@ -44,7 +45,7 @@ final readonly class InventoryRows
         . 'location, acquired, acquired_on, purchase_id, price_minor, price_currency, '
         . "to_char(warranty_until, 'YYYY-MM-DD') AS warranty_until, warranty_note, "
         . "to_char(return_by, 'YYYY-MM-DD') AS return_by, status, to_char(gone_on, 'YYYY-MM-DD') AS gone_on, "
-        . 'gone_minor, gone_currency, '
+        . 'gone_minor, gone_currency, weight_grams, weight_from, about, official_link_id, '
         . "to_char(created_at AT TIME ZONE 'UTC', " . self::TEXT . ') AS created_at, '
         . "to_char(updated_at AT TIME ZONE 'UTC', " . self::TEXT . ') AS updated_at, '
         . "to_char(deleted_at AT TIME ZONE 'UTC', " . self::TEXT . ') AS deleted_at';
@@ -88,6 +89,10 @@ final readonly class InventoryRows
             'gone_on' => $item->goneOn?->iso,
             'gone_minor' => $item->goneAmount?->minor,
             'gone_currency' => $item->goneAmount?->currency->code,
+            'weight_grams' => $facts->weight?->grams,
+            'weight_from' => $facts->weight?->from->value,
+            'about' => $facts->about,
+            'official_link_id' => $item->officialLinkId,
             'created_at' => self::time($item->createdAt),
             'updated_at' => self::time($item->updatedAt),
             'deleted_at' => $item->deletedAt === null ? null : self::time($item->deletedAt),
@@ -123,6 +128,8 @@ final readonly class InventoryRows
             self::day($row, 'warranty_until'),
             self::nullableString($row, 'warranty_note'),
             self::day($row, 'return_by'),
+            self::weight($row),
+            self::nullableString($row, 'about'),
         );
         if (!$facts instanceof ItemFacts) {
             throw new RuntimeException('A stored item is not an item');
@@ -139,6 +146,7 @@ final readonly class InventoryRows
             self::moment($row, 'created_at') ?? throw new RuntimeException('A stored item has no time'),
             self::moment($row, 'updated_at') ?? throw new RuntimeException('A stored item has no time'),
             self::moment($row, 'deleted_at'),
+            self::nullableString($row, 'official_link_id'),
         );
     }
 
@@ -276,6 +284,21 @@ final readonly class InventoryRows
         return Money::ofMinor($minor, $currency);
     }
 
+    /**
+     * @param array<array-key, mixed> $row
+     * @throws RuntimeException a weight that is none
+     */
+    private static function weight(array $row): ?Weight
+    {
+        $grams = self::int($row, 'weight_grams');
+        if ($grams === null) {
+            return null;
+        }
+        $weight = Weight::from($grams, self::string($row, 'weight_from'), []);
+
+        return $weight instanceof Weight ? $weight : throw new RuntimeException('A stored weight is not a weight');
+    }
+
     /** @param array<array-key, mixed> $row */
     private static function string(array $row, string $column): string
     {
@@ -309,7 +332,7 @@ final readonly class InventoryRows
     }
 
     /** @param array<array-key, mixed> $row */
-    private static function moment(array $row, string $column): ?DateTimeImmutable
+    public static function moment(array $row, string $column): ?DateTimeImmutable
     {
         $value = self::nullableString($row, $column);
         if ($value === null) {

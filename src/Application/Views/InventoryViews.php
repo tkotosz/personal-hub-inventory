@@ -39,6 +39,30 @@ final readonly class InventoryViews
     }
 
     /**
+     * The items of those ids, deleted ones too, by id; one that is not there is left out.
+     *
+     * @param list<string> $ids
+     * @return array<string, ItemView>
+     * @throws RuntimeException
+     */
+    public function itemsByIds(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $items = array_values(array_filter(
+            [...$this->inventory->items(), ...$this->inventory->deletedItems()],
+            static fn (Item $i): bool => in_array($i->id, $ids, true),
+        ));
+        $views = [];
+        foreach ($this->build($items) as $view) {
+            $views[$view->item->id] = $view;
+        }
+
+        return $views;
+    }
+
+    /**
      * A page of items that the filter takes, newest arrived first.
      *
      * @param int<1, 100> $first
@@ -414,17 +438,22 @@ final readonly class InventoryViews
         }
         $now = $this->clock->now();
         $views = [];
+        $purchases = [];
+        foreach ($purchaseIds as $id) {
+            $purchases[$id] = $this->inventory->purchase($id);
+        }
         foreach ($items as $item) {
             $own = $entries[$item->id] ?? [];
             $photos = array_values(array_filter($own, static fn (Entry $e): bool => $e->isPhoto()));
             $views[] = new ItemView(
                 $item,
                 $item->categoryId === null ? null : ($categories[$item->categoryId] ?? null),
-                $item->purchaseId === null ? null : $this->inventory->purchase($item->purchaseId),
+                $item->purchaseId === null ? null : ($purchases[$item->purchaseId] ?? null),
                 array_reverse($own),
                 $item->purchaseId === null ? [] : ($files[$item->purchaseId] ?? []),
                 $photos[0] ?? null,
                 Reminders::next($item, $now, $this->clock->zone),
+                array_find($own, static fn (Entry $e): bool => $e->id === $item->officialLinkId),
             );
         }
 

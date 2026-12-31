@@ -8,6 +8,7 @@ use App\Application\Shared\CategoryByName;
 use App\Application\Shared\DefaultCurrency;
 use App\Application\Shared\ItemFields;
 use App\Application\Shared\LoadItem;
+use App\Application\Shared\OfficialLink;
 use App\Application\Shared\OwnerClock;
 use App\Application\UpdateItem\Data\ItemChange;
 use App\Domain\InvalidInput;
@@ -17,8 +18,8 @@ use App\Domain\NotFound;
 
 /**
  * The fields given laid over the item's own, read again as a whole (so every rule holds for the
- * result), its category found or made, kept and announced (`updated`). The store can be down:
- * that throws.
+ * result), its category found or made, its official page one of its links or a new one, kept and
+ * announced (`updated`). The store can be down: that throws.
  */
 final readonly class ApplyItemChange
 {
@@ -28,6 +29,7 @@ final readonly class ApplyItemChange
         private OwnerClock $clock,
         private DefaultCurrency $currency,
         private CategoryByName $categories,
+        private OfficialLink $officialLink,
     ) {
     }
 
@@ -50,9 +52,26 @@ final readonly class ApplyItemChange
                 return new NotFound($purchaseId, 'No such purchase');
             }
         }
+        $entries = [];
+        $official = null;
+        $officialId = $item->officialLinkId;
+        if (in_array('officialLink', $change->given, true)) {
+            $entries = $this->inventory->entriesOf([$item->id])[$item->id] ?? [];
+            $official = $this->officialLink->find($item->id, $change->officialLink, $entries);
+            if ($official instanceof InvalidInput) {
+                return $official;
+            }
+            $officialId = $official?->id;
+        }
         [$facts, $categoryName] = $read;
-        $changed = $item->changed($facts, $this->categories->idFor($categoryName), $purchaseId, $this->clock->now());
-        $this->inventory->saveItem($changed, 'updated');
+        $changed = $item
+            ->changed($facts, $this->categories->idFor($categoryName), $purchaseId, $this->clock->now())
+            ->withOfficialLink($officialId);
+        if ($official !== null && !in_array($official, $entries, true)) {
+            $this->inventory->addEntry($official, $changed);
+        } else {
+            $this->inventory->saveItem($changed, 'updated');
+        }
 
         return $changed;
     }

@@ -15,6 +15,8 @@ use App\Domain\ItemName;
 use App\Domain\Line;
 use App\Domain\Money;
 use App\Domain\PartialDate;
+use App\Domain\Text;
+use App\Domain\Weight;
 
 /** An item's fields as given, read into its facts and its category's name; and back, for an update. */
 final readonly class ItemFields
@@ -80,6 +82,14 @@ final readonly class ItemFields
         if ($returnBy instanceof InvalidInput) {
             return $returnBy;
         }
+        $weight = self::weight($input->weight, ['input', 'weight']);
+        if ($weight instanceof InvalidInput) {
+            return $weight;
+        }
+        $about = Text::optional($input->about, ['input', 'about'], ItemFacts::MAX_ABOUT);
+        if ($about instanceof InvalidInput) {
+            return $about;
+        }
         $category = null;
         if ($input->category !== null && trim($input->category) !== '') {
             $category = CategoryName::from($input->category, ['input', 'category']);
@@ -101,6 +111,8 @@ final readonly class ItemFields
             $warranty,
             $warrantyNote,
             $returnBy,
+            $weight,
+            $about,
         );
 
         return $facts instanceof InvalidInput ? $facts : [$facts, $category];
@@ -127,7 +139,19 @@ final readonly class ItemFields
             null,
             $facts->warrantyNote,
             $facts->returnBy?->iso,
+            $facts->weight === null ? null : new WeightInput($facts->weight->grams, $facts->weight->from->value),
+            $facts->about,
         );
+    }
+
+    /**
+     * A weight as given; null when none was.
+     *
+     * @param list<string> $path the weight's field
+     */
+    public static function weight(?WeightInput $input, array $path): Weight|InvalidInput|null
+    {
+        return $input === null ? null : Weight::from($input->grams, $input->from, $path);
     }
 
     /**

@@ -7,6 +7,7 @@ namespace App\Tests\Application;
 use App\Application\Shared\ItemInput;
 use App\Application\Shared\MoneyInput;
 use App\Application\Shared\PurchaseInput;
+use App\Application\Shared\WeightInput;
 
 use function Safe\preg_match;
 
@@ -38,7 +39,17 @@ final readonly class Rows
             $number('warrantyMonths'),
             $text('warrantyNote'),
             $text('returnBy'),
+            self::weight($text('weight')),
+            $text('about'),
         );
+    }
+
+    /** `940 MAKER` (grams, and where they are from), or null. */
+    public static function weight(?string $text): ?WeightInput
+    {
+        $parts = explode(' ', $text ?? '');
+
+        return $text === null ? null : new WeightInput((int) $parts[0], $parts[1] ?? '');
     }
 
     /**

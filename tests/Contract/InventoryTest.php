@@ -26,6 +26,7 @@ use App\Domain\PurchaseFacts;
 use App\Domain\PurchaseFile;
 use App\Domain\ReminderKind;
 use App\Domain\Urgency;
+use App\Domain\Weight;
 use App\Infrastructure\InMemory\InMemoryInventory;
 use App\Infrastructure\Postgres\Connection;
 use App\Infrastructure\Postgres\PostgresInventory;
@@ -99,6 +100,23 @@ final class InventoryTest extends TestCase
         self::assertEquals([$item], $inventory->items());
         self::assertEquals([$category], $inventory->categories());
         self::assertStringContainsString('Bikepacking', self::text($inventory, self::A));
+    }
+
+    /** @param Closure(): Inventory $adapter */
+    #[DataProvider('adapters')]
+    public function testAnItemAddedWithItsOfficialPage(Closure $adapter): void
+    {
+        $inventory = $adapter();
+        $page = Entry::link(self::B, self::A, self::at('2026-12-13T10:00:00Z'), 'https://bags.example/x', 'Maker');
+        self::assertInstanceOf(Entry::class, $page);
+        $item = self::item(self::A, 'Frame bag')->withOfficialLink($page->id);
+
+        $inventory->addItem($item, $page);
+
+        self::assertEquals($item, $inventory->item(self::A));
+        self::assertEquals([self::A => [$page]], $inventory->entriesOf([self::A]));
+        self::assertStringContainsString('Maker', self::text($inventory, self::A));
+        self::assertStringContainsString('Never let water in', self::text($inventory, self::A));
     }
 
     /** @param Closure(): Inventory $adapter */
@@ -275,6 +293,7 @@ final class InventoryTest extends TestCase
     ): ItemFacts {
         $made = ItemName::from($name);
         $on = $acquiredOn === null ? null : PartialDate::from($acquiredOn);
+        $weight = Weight::from(220, 'SCALE', []);
         $facts = $made instanceof ItemName ? ItemFacts::from(
             $made,
             'Ortlieb',
@@ -289,6 +308,8 @@ final class InventoryTest extends TestCase
             self::day('2028-11-20'),
             '2 years',
             self::day('2026-12-20'),
+            $weight instanceof Weight ? $weight : null,
+            'Never let water in',
         ) : null;
 
         return $facts instanceof ItemFacts ? $facts : throw new LogicException("$name makes no item");

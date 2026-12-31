@@ -128,6 +128,14 @@ extension is missing: harmless here):
 - An order is written whole (`PostgresOrders`), so read it just before you change it, never before asking
   the reader.
 
+## Kits
+
+- A kit is one JSON document (`KitRows`), read and written whole; `KitContent::from()` holds every rule
+  between its parts. A new field of a line goes through `KitLineInput`, `KitFields`, `KitLine`,
+  `KitRows` and `KitResolvers`, and into the case of `tests/Contract/KitsTest.php` that keeps a full kit.
+- Lines, bags and variants point at each other by name, so a renamed bag is renamed in its lines too.
+- What a kit weighs is worked out when it is read (`KitSum`), never kept.
+
 ## Pitfalls
 
 Each with what to do instead. Add one when you find it; one fixed in Turnout or the SDK leaves the

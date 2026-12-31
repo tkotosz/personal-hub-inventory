@@ -8,7 +8,8 @@ use DateTimeImmutable;
 
 /**
  * Something the owner has or had: its facts, its category, the purchase it came with, and its
- * status: in use, or gone (returned, sold, …) since a day, with the refund or the price of a sale.
+ * status: in use, or gone (returned, sold, …) since a day, with the refund or the price of a sale;
+ * and which of its links is its official page.
  * Gone is not deleted: deleting is for mistakes, restorable for 30 days, then purged.
  */
 final readonly class Item
@@ -24,6 +25,7 @@ final readonly class Item
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
         public ?DateTimeImmutable $deletedAt = null,
+        public ?string $officialLinkId = null,
     ) {
     }
 
@@ -56,7 +58,34 @@ final readonly class Item
             $this->createdAt,
             $at,
             $this->deletedAt,
+            $this->officialLinkId,
         );
+    }
+
+    /** Its official page is this link of its own (null: none). */
+    public function withOfficialLink(?string $entryId): self
+    {
+        return new self(
+            $this->id,
+            $this->facts,
+            $this->categoryId,
+            $this->purchaseId,
+            $this->status,
+            $this->goneOn,
+            $this->goneAmount,
+            $this->createdAt,
+            $this->updatedAt,
+            $this->deletedAt,
+            $entryId,
+        );
+    }
+
+    /** Touched: an entry was taken out, and with it the official page when it was that. */
+    public function withoutEntry(string $entryId, DateTimeImmutable $at): self
+    {
+        $touched = $this->touched($at);
+
+        return $this->officialLinkId === $entryId ? $touched->withOfficialLink(null) : $touched;
     }
 
     /** Off its purchase (the purchase was deleted). */
@@ -65,7 +94,7 @@ final readonly class Item
         return $this->changed($this->facts, $this->categoryId, null, $at);
     }
 
-    /** Touched: an entry was added or removed. */
+    /** Touched: an entry was added. */
     public function touched(DateTimeImmutable $at): self
     {
         return $this->changed($this->facts, $this->categoryId, $this->purchaseId, $at);
@@ -140,6 +169,7 @@ final readonly class Item
             $this->createdAt,
             $at,
             $this->deletedAt,
+            $this->officialLinkId,
         );
     }
 
@@ -156,6 +186,7 @@ final readonly class Item
             $this->createdAt,
             $this->updatedAt,
             $at,
+            $this->officialLinkId,
         );
     }
 }

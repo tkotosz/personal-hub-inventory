@@ -25,6 +25,7 @@ use App\Domain\NotAllowed;
 use App\Domain\NotFound;
 use App\Domain\Purchase;
 use App\Domain\PurchaseFile;
+use App\Domain\Weight;
 use DateTimeImmutable;
 use DateTimeZone;
 use RuntimeException;
@@ -68,6 +69,9 @@ final class Shapes
             'warrantyUntil' => $facts->warrantyUntil?->iso,
             'warrantyNote' => $facts->warrantyNote,
             'returnBy' => $facts->returnBy?->iso,
+            'weight' => self::weight($facts->weight),
+            'about' => $facts->about,
+            'officialLink' => $view->officialLink === null ? null : self::entry($view->officialLink),
             'status' => $item->status->value,
             'goneOn' => $item->goneOn?->iso,
             'goneAmount' => self::money($item->goneAmount),
@@ -181,6 +185,12 @@ final class Shapes
     public static function money(?Money $money): ?array
     {
         return $money === null ? null : ['amount' => $money->decimal(), 'currency' => $money->currency->code];
+    }
+
+    /** @return array{grams: int, from: string}|null */
+    public static function weight(?Weight $weight): ?array
+    {
+        return $weight === null ? null : ['grams' => $weight->grams, 'from' => $weight->from->value];
     }
 
     /** @return list<array{path: list<string>, code: string, message: string}> */

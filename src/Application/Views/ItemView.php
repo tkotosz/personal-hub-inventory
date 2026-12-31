@@ -13,8 +13,8 @@ use DateTimeImmutable;
 
 /**
  * An item with everything its page shows: its category, its purchase and the purchase's files,
- * its entries (newest first), its picture (its first photo), and when its next
- * reminder goes out.
+ * its entries (newest first), its picture (its first photo), when its next reminder goes out, and
+ * the link that is its official page.
  */
 final readonly class ItemView
 {
@@ -30,6 +30,7 @@ final readonly class ItemView
         public array $purchaseFiles,
         public ?Entry $picture,
         public ?DateTimeImmutable $nextReminderAt,
+        public ?Entry $officialLink = null,
     ) {
     }
 }

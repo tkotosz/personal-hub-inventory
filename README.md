@@ -6,10 +6,18 @@ What the owner has (sports gear, household appliances, electronics, tools): a
 details, serial number, how many, where it is), how it came (bought, a gift), the day it arrived
 (a day, a month or only a year), its price, its warranty and return window, and its status: in
 use, or gone (returned, sold, given away, thrown out, lost, broken) since a day, with the refund
-or the sale's price. An order is a **purchase** (shop, seller, order number, day, total, link)
+or the sale's price; what one piece weighs (weighed on the owner's scale, or said by the maker), what the
+owner thinks of it in a sentence, and which of its links is its official page. An order is a **purchase** (shop, seller, order number, day, total, link)
 with its items and its papers. Each item has a timeline of notes, links and files (receipt,
-warranty, manual, photo), and one category from the owner's flat list. Warranties and return windows remind through personal-hub's notifier; every item is
+warranty, manual, photo), and one category from the owner's flat list. Warranties and return windows remind through personal-hub's notifier; every item and every kit is
 a search document for personal-hub's search.
+
+A **kit** is a list of what the owner takes along (for bikepacking, for hiking) or of what one bike is
+made of: things in groups and, if the owner packs by bag, in bags. Most are items, which are only
+pointed to, so a weight is kept once, on the item; others are a few words. A kit can change with
+variants (summer, winter), and has a sum of weights for each, carried and worn apart, with how many
+things have no weight yet. It is written whole, with the version it was read with (`saveKit`), so
+one change never overwrites another.
 
 An **order** is something bought online that has not come yet: the shop, its number, the products,
 its parcels and the mails that told of it. A rule of the hub gives each new mail to
@@ -26,8 +34,9 @@ stays: a purchase with its items, and the order is closed. Orders can be added b
   items by category, status, location and words, deleted items, purchases, categories, locations,
   warranties ending, spending by category or year (per currency, never converted); creating
   purchases with their items, changing, marking gone, notes, links, files, categories,
-  deleting and restoring; the orders on their way (below).
+  deleting and restoring; the kits; the orders on their way (above).
 - **Events** (CloudEvents through the outbox): `inventory.item.*`, `inventory.purchase.*`,
+  `inventory.kit.*` (`created`, `updated`, `deleted`),
   `inventory.order.*` (`created`, `updated`, `arrived`, `closed`, `reopened`, `merged`; thin, the
   id), `inventory.orderMail.settled` (a mail its order holds, by its id in the mailbox: a rule can
   archive it; not while the order needs a look), `inventory.notification.requested` (contract/notifications.md), `inventory.searchDocument.*`

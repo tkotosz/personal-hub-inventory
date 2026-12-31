@@ -100,6 +100,8 @@ final class RemindersTest extends TestCase
             self::day('2026-12-31'),
             null,
             self::day('2026-12-20'),
+            null,
+            null,
         ) : null;
         if (!$facts instanceof ItemFacts) {
             throw new LogicException('No item');

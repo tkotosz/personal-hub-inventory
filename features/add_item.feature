@@ -10,6 +10,9 @@ Feature: Add an item
     - A price is an amount with at most two decimals, in the owner's currency (HUF) unless another is given.
     - The warranty is a day, or a number of months from the day it arrived.
     - A category is given by name: the one of that name (case and accents ignored), or a new one.
+    - A weight is what one piece weighs: 1 to 1000000 grams, weighed on the owner's SCALE or said by the MAKER.
+    - What the owner thinks of it is at most 500 characters, for others to read.
+    - Its official page is one of its links, given by the address.
     - Each item is a search document.
 
   Background:
@@ -75,6 +78,17 @@ Feature: Add an item
     Then "Sleeping mat" has category "Túrázás"
     And the categories are "Túrázás (2)"
 
+  Scenario: What it weighs, what it is like and its official page
+    When the owner adds the item "Frame bag" with:
+      | weight       | 220 MAKER                          |
+      | about        | Never let water in, in three years |
+      | officialLink | https://bags.example/frame-pack    |
+    Then "Frame bag" has weight "220 MAKER"
+    And "Frame bag" has about "Never let water in, in three years"
+    And "Frame bag" has officialLink "https://bags.example/frame-pack"
+    And the timeline of "Frame bag" shows "LINK"
+    And the search document of "Frame bag" says "Never let water in"
+
   Scenario Outline: What is refused
     When the owner adds the item "<name>" with:
       | <field> | <value> |
@@ -89,4 +103,8 @@ Feature: Add an item
       | Kettle | acquiredOn | 2026-02-30  | INVALID_DATE     |
       | Kettle | acquired   | STOLEN      | INVALID_ACQUIRED |
       | Kettle | returnBy   | 14.12.2026  | INVALID_DATE     |
+      | Kettle | weight     | 0 SCALE     | INVALID_WEIGHT   |
+      | Kettle | weight     | 1000001 SCALE | INVALID_WEIGHT |
+      | Kettle | weight     | 900 GUESS   | INVALID_WEIGHT   |
+      | Kettle | officialLink | bags.example | INVALID_ENTRY |
       |        | brand      | Bosch       | INVALID_NAME     |

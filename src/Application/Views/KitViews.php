@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Views;
+
+use App\Domain\Item;
+use App\Domain\Kit;
+use App\Domain\KitBag;
+use App\Domain\KitGroup;
+use App\Domain\KitLine;
+use App\Domain\Kits;
+use App\Domain\KitSum;
+use RuntimeException;
+
+/**
+ * The kits as the screens and Claude read them. An item purged since is not shown, and leaves the kit
+ * with its next writing; a store that is down throws.
+ */
+final readonly class KitViews
+{
+    public function __construct(private Kits $kits, private InventoryViews $inventory)
+    {
+    }
+
+    /** @throws RuntimeException */
+    public function kit(string $id): ?KitView
+    {
+        $kit = $this->kits->kit($id);
+
+        return $kit === null ? null : $this->build([$kit])[0];
+    }
+
+    /**
+     * Every kit by name, or those that hold an item.
+     *
+     * @return list<KitView>
+     * @throws RuntimeException
+     */
+    public function kits(?string $itemId): array
+    {
+        return $this->build(array_values(array_filter(
+            $this->kits->kits(),
+            static fn (Kit $k): bool => $itemId === null || $k->content->holds($itemId),
+        )));
+    }
+
+    /**
+     * @param list<Kit> $kits
+     * @return ($kits is non-empty-list ? non-empty-list<KitView> : list<KitView>)
+     */
+    private function build(array $kits): array
+    {
+        $ids = array_merge(...array_map(static fn (Kit $k): array => $k->content->itemIds(), $kits));
+        $views = $this->inventory->itemsByIds(array_values(array_unique($ids)));
+        $items = array_map(static fn (ItemView $v): Item => $v->item, $views);
+
+        return array_map(static fn (Kit $kit): KitView => self::view($kit, $views, $items), $kits);
+    }
+
+    /**
+     * @param array<string, ItemView> $views
+     * @param array<string, Item> $items
+     */
+    private static function view(Kit $kit, array $views, array $items): KitView
+    {
+        $content = $kit->content;
+        $variants = $content->variants;
+        $isThere = static fn (KitLine $l): bool => $l->itemId === null || isset($items[$l->itemId]);
+        $lines = array_values(array_filter($content->lines(), $isThere));
+        $describes = $content->describesId === null ? null : ($views[$content->describesId] ?? null);
+
+        return new KitView(
+            $kit,
+            $describes,
+            $describes === null
+                ? KitSum::each($lines, $items, $variants)
+                : [KitSum::whole($describes->item)],
+            array_map(static function (KitGroup $group) use ($views, $items, $variants, $isThere): KitGroupView {
+                $own = array_values(array_filter($group->lines, $isThere));
+
+                return new KitGroupView($group->name, KitSum::each($own, $items, $variants), array_map(
+                    static fn (KitLine $l): KitLineView
+                        => new KitLineView($l, $l->itemId === null ? null : $views[$l->itemId]),
+                    $own,
+                ));
+            }, $content->groups),
+            array_map(static fn (KitBag $bag): KitBagView => new KitBagView(
+                $bag,
+                $bag->itemId === null ? null : ($views[$bag->itemId] ?? null),
+                KitSum::each(
+                    array_values(array_filter($lines, static fn (KitLine $l): bool => $l->bag === $bag->name)),
+                    $items,
+                    $variants,
+                ),
+            ), $content->bags),
+        );
+    }
+}

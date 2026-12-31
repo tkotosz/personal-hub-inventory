@@ -76,8 +76,11 @@ final class InMemoryInventory implements Inventory
         return $deleted;
     }
 
-    public function addItem(Item $item): void
+    public function addItem(Item $item, ?Entry $officialLink = null): void
     {
+        if ($officialLink !== null) {
+            $this->entries[$officialLink->id] = $officialLink;
+        }
         $this->items[$item->id] = $item;
         $this->announceItem($item, 'created');
     }
@@ -251,9 +254,9 @@ final class InMemoryInventory implements Inventory
         return true;
     }
 
-    public function reindex(string $reindexId): int
+    public function reindex(string $reindexId, int $sentBefore = 0): int
     {
-        $count = 0;
+        $count = $sentBefore;
         foreach ($this->items() as $item) {
             $this->document($item);
             ++$count;

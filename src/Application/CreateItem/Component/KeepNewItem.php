@@ -8,6 +8,7 @@ use App\Application\CreateItem\Data\NewItem;
 use App\Application\Shared\CategoryByName;
 use App\Application\Shared\DefaultCurrency;
 use App\Application\Shared\ItemFields;
+use App\Application\Shared\OfficialLink;
 use App\Application\Shared\OwnerClock;
 use App\Domain\Ids;
 use App\Domain\InvalidInput;
@@ -17,7 +18,8 @@ use App\Domain\NotFound;
 
 /**
  * The item made of its fields (the day it arrived by default the purchase's day), in its category
- * (found by name, or made), kept and announced (`inventory.item.created`). The store can be down: that throws.
+ * (found by name, or made), with the link that is its official page, kept and announced
+ * (`inventory.item.created`). The store can be down: that throws.
  */
 final readonly class KeepNewItem
 {
@@ -27,6 +29,7 @@ final readonly class KeepNewItem
         private OwnerClock $clock,
         private DefaultCurrency $currency,
         private CategoryByName $categories,
+        private OfficialLink $officialLink,
     ) {
     }
 
@@ -43,15 +46,20 @@ final readonly class KeepNewItem
         if ($read instanceof InvalidInput) {
             return $read;
         }
+        $id = $this->ids->next();
+        $official = $this->officialLink->find($id, $new->officialLink, []);
+        if ($official instanceof InvalidInput) {
+            return $official;
+        }
         [$facts, $category] = $read;
         $item = Item::add(
-            $this->ids->next(),
+            $id,
             $facts,
             $this->categories->idFor($category),
             $purchase?->id,
             $this->clock->now(),
-        );
-        $this->inventory->addItem($item);
+        )->withOfficialLink($official?->id);
+        $this->inventory->addItem($item, $official);
 
         return $item;
     }
