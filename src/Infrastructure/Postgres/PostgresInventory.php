@@ -23,7 +23,7 @@ use Tkotosz\CloudEventsOutbox\EventRecorder;
 use function Safe\preg_match;
 
 /**
- * The inventory in the service's PostgreSQL database (`migrations/001-inventory.sql`). A change and
+ * The inventory in the service's PostgreSQL database (`migrations/001-inventory.sql`, `005-weights.sql`). A change and
  * its events (into the outbox table, through the same connection) are saved in one transaction:
  * `inventory.item.<event>` or `inventory.purchase.<event>`, and the search documents of the items
  * whose words changed.
@@ -61,10 +61,14 @@ final readonly class PostgresInventory implements Inventory
         ));
     }
 
-    public function addItem(Item $item): void
+    public function addItem(Item $item, ?Entry $officialLink = null): void
     {
-        $this->transaction(function () use ($item): void {
-            $this->insertItem($item);
+        $this->transaction(function () use ($item, $officialLink): void {
+            $this->writeItem($item);
+            if ($officialLink !== null) {
+                $this->insertEntry($officialLink);
+            }
+            $this->announceItem($item, 'created');
         });
     }
 
@@ -99,7 +103,8 @@ final readonly class PostgresInventory implements Inventory
             $this->writePurchase($purchase);
             $this->events->record('inventory.purchase.created', $purchase->id, ['id' => $purchase->id]);
             foreach ($items as $item) {
-                $this->insertItem($item);
+                $this->writeItem($item);
+                $this->announceItem($item, 'created');
             }
         });
     }
@@ -205,25 +210,7 @@ final readonly class PostgresInventory implements Inventory
     public function addEntry(Entry $entry, Item $touched): void
     {
         $this->transaction(function () use ($entry, $touched): void {
-            $this->execute(
-                'INSERT INTO entries (id, item_id, kind, created_at, text, url, title, file_id, file_path, '
-                . 'file_name, media_type, size, role) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [
-                    $entry->id,
-                    $entry->itemId,
-                    $entry->kind->value,
-                    InventoryRows::time($entry->createdAt),
-                    $entry->text,
-                    $entry->url,
-                    $entry->title,
-                    $entry->file?->fileId,
-                    $entry->file?->path,
-                    $entry->file?->name,
-                    $entry->file?->mediaType,
-                    $entry->file?->size,
-                    $entry->role?->value,
-                ],
-            );
+            $this->insertEntry($entry);
             $this->writeItem($touched);
             $this->announceItem($touched, 'updated');
         });
@@ -344,9 +331,9 @@ final readonly class PostgresInventory implements Inventory
         return $sent;
     }
 
-    public function reindex(string $reindexId): int
+    public function reindex(string $reindexId, int $sentBefore = 0): int
     {
-        $count = 0;
+        $count = $sentBefore;
         foreach ($this->items() as $item) {
             $this->transaction(function () use ($item): void {
                 $this->recordDocument($item);
@@ -386,10 +373,27 @@ final readonly class PostgresInventory implements Inventory
         return $count;
     }
 
-    private function insertItem(Item $item): void
+    private function insertEntry(Entry $entry): void
     {
-        $this->writeItem($item);
-        $this->announceItem($item, 'created');
+        $this->execute(
+            'INSERT INTO entries (id, item_id, kind, created_at, text, url, title, file_id, file_path, '
+            . 'file_name, media_type, size, role) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [
+                $entry->id,
+                $entry->itemId,
+                $entry->kind->value,
+                InventoryRows::time($entry->createdAt),
+                $entry->text,
+                $entry->url,
+                $entry->title,
+                $entry->file?->fileId,
+                $entry->file?->path,
+                $entry->file?->name,
+                $entry->file?->mediaType,
+                $entry->file?->size,
+                $entry->role?->value,
+            ],
+        );
     }
 
     private function writeItem(Item $item): void

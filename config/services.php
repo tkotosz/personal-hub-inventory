@@ -6,12 +6,14 @@ use App\Application\Shared\DefaultCurrency;
 use App\Domain\Currency;
 use App\Domain\Ids;
 use App\Domain\Inventory;
+use App\Domain\Kits;
 use App\Domain\MailReader;
 use App\Domain\Orders;
 use App\Infrastructure\Claude\ClaudeMailReader;
 use App\Infrastructure\Events\CorrelationIdExtension;
 use App\Infrastructure\Postgres\Connection;
 use App\Infrastructure\Postgres\PostgresInventory;
+use App\Infrastructure\Postgres\PostgresKits;
 use App\Infrastructure\Postgres\PostgresOrders;
 use App\Infrastructure\Uuid7Ids;
 use App\Presentation\Cli\Cli;
@@ -68,11 +70,12 @@ return [
         $required($c, 'MESSAGE_BROKER_URL'),
     ),
 
-    // the items, purchases and categories, kept in PostgreSQL; ids as UUIDv7; days and reminders
+    // the items, purchases, categories, orders and kits, kept in PostgreSQL; ids as UUIDv7; days and reminders
     // in the owner's time zone (INVENTORY_TIME_ZONE, Europe/Budapest by default); an amount given
     // without a currency in the owner's (INVENTORY_CURRENCY, HUF by default)
     Inventory::class => PostgresInventory::class,
     Orders::class => PostgresOrders::class,
+    Kits::class => PostgresKits::class,
     Ids::class => Uuid7Ids::class,
     ClockInterface::class => SystemClock::class,
     DateTimeZone::class => static fn (Container $c): DateTimeZone => new DateTimeZone(

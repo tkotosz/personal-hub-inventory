@@ -87,6 +87,7 @@ final class AdminSubgraph
         private readonly Pipelines $pipelines,
         private readonly Shapes $shapes,
         private readonly OrderFields $orders,
+        private readonly KitResolvers $kits,
     ) {
     }
 
@@ -107,6 +108,12 @@ final class AdminSubgraph
                 'Query.pendingOrders' => fn (): array => $this->orders->pending(),
                 'Query.inventoryOrder' => fn (mixed $r, array $a): ?array => $this->orders->order(self::id($a)),
                 'Query.closedOrders' => fn (mixed $r, array $a): array => $this->orders->closed($a),
+                'Query.inventoryKits' => fn (): array => $this->kits->kits(),
+                'Query.inventoryKit' => fn (mixed $r, array $a): ?array => $this->kits->kit(self::id($a)),
+                'Item.kits' => fn (array $item): array => $this->kits->kits(self::key($item)),
+                'Mutation.saveKit' => fn (mixed $r, array $a): array => $this->kits->save($a),
+                'Mutation.addToKit' => fn (mixed $r, array $a): array => $this->kits->add($a),
+                'Mutation.deleteKit' => fn (mixed $r, array $a): array => $this->kits->delete(self::id($a)),
                 'Mutation.readOrderMail' => fn (mixed $r, array $a): array => $this->orders->readMail($a),
                 'Mutation.addOrder' => fn (mixed $r, array $a): array => $this->orders->add($a),
                 'Mutation.updateOrder' => fn (mixed $r, array $a): array => $this->orders->update($a),
@@ -159,6 +166,7 @@ final class AdminSubgraph
             references: [
                 'Item' => fn (array $representation): ?array => $this->item(self::key($representation)),
                 'Purchase' => fn (array $representation): ?array => $this->purchase(self::key($representation)),
+                'InventoryKit' => fn (array $representation): ?array => $this->kits->kit(self::key($representation)),
                 'InventoryOrder' => fn (array $representation): ?array => $this->orders->order(
                     self::key($representation),
                 ),
@@ -386,6 +394,7 @@ final class AdminSubgraph
         return $this->itemPayload($this->pipelines->run(CreateItem::class, new NewItem(
             Arguments::item($input),
             Arguments::string($input, 'purchaseId'),
+            Arguments::string($input, 'officialLink'),
         )));
     }
 
@@ -402,6 +411,7 @@ final class AdminSubgraph
             Arguments::item($input),
             Arguments::given($input),
             Arguments::string($input, 'purchaseId'),
+            Arguments::string($input, 'officialLink'),
         )));
     }
 

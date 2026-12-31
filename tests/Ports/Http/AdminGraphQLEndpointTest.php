@@ -13,6 +13,7 @@ use App\Application\MarkItemGone\MarkItemGone;
 use App\Application\Shared\ItemInput;
 use App\Application\Shared\MoneyInput;
 use App\Application\Shared\PurchaseInput;
+use App\Application\Shared\WeightInput;
 use App\Application\UpdateItem\Data\ItemChange;
 use App\Application\UpdateItem\UpdateItem;
 use App\Application\Views\ItemFilter;
@@ -75,14 +76,16 @@ final class AdminGraphQLEndpointTest extends TestCase
 
         $answer = self::send(self::query(
             'mutation { updateItem(id: "01a27107-0000-7000-8000-000000000001", '
-            . 'input: { brand: "Bosch", location: null }) { item { id } userErrors { path code } } }',
+            . 'input: { brand: "Bosch", location: null, weight: { grams: 940, from: MAKER }, about: "Quiet", '
+            . 'officialLink: "https://bosch.example" }) { item { id } userErrors { path code } } }',
         ), [UpdateItem::class => $update]);
 
         self::assertEquals(
             new ItemChange(
                 '01a27107-0000-7000-8000-000000000001',
-                new ItemInput(brand: 'Bosch'),
-                ['brand', 'location'],
+                new ItemInput(brand: 'Bosch', weight: new WeightInput(940, 'MAKER'), about: 'Quiet'),
+                ['brand', 'location', 'weight', 'about', 'officialLink'],
+                officialLink: 'https://bosch.example',
             ),
             $update->received(),
         );

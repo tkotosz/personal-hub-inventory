@@ -6,6 +6,7 @@ Feature: Change an item
   Rules:
     - Only the fields given change; a field given empty is cleared.
     - The same rules hold as when adding it.
+    - The official page is the item's link of the address given, or a new one; cleared, the link stays.
     - Its search document follows.
 
   Background:
@@ -27,6 +28,52 @@ Feature: Change an item
     When the owner changes "Dishwasher" with:
       | location |  |
     Then "Dishwasher" has location ""
+
+  Scenario: A weighed weight takes the place of the maker's
+    Given the owner has the item "Kettle" with:
+      | weight | 900 MAKER |
+    When the owner changes "Kettle" with:
+      | weight | 935 SCALE |
+    Then "Kettle" has weight "935 SCALE"
+    When the owner changes "Kettle" with:
+      | about | Boils fast |
+    Then "Kettle" has weight "935 SCALE"
+    And "Kettle" has about "Boils fast"
+
+  Scenario: One of its links becomes its official page
+    Given the owner added the link "https://bosch.example/sms4" titled "Bosch" to "Dishwasher"
+    When the owner changes "Dishwasher" with:
+      | officialLink | https://bosch.example/sms4 |
+    Then "Dishwasher" has officialLink "https://bosch.example/sms4"
+    And the timeline of "Dishwasher" shows "LINK"
+
+  Scenario: Another official page is a new link, and cleared it stays as a link
+    Given the owner added the link "https://shop.example/dishwasher" titled "The shop" to "Dishwasher"
+    When the owner changes "Dishwasher" with:
+      | officialLink | https://bosch.example/sms4 |
+    Then "Dishwasher" has officialLink "https://bosch.example/sms4"
+    And the timeline of "Dishwasher" shows "LINK, LINK"
+    When the owner changes "Dishwasher" with:
+      | model | SMS4HVI33E |
+    Then "Dishwasher" has officialLink "https://bosch.example/sms4"
+    When the owner changes "Dishwasher" with:
+      | officialLink |  |
+    Then "Dishwasher" has officialLink ""
+    And the timeline of "Dishwasher" shows "LINK, LINK"
+
+  Scenario: The official page is gone with its link
+    Given the owner changed "Dishwasher" with:
+      | officialLink | https://bosch.example/sms4 |
+    When the owner removes the link "https://bosch.example/sms4" of "Dishwasher"
+    Then "Dishwasher" has officialLink ""
+    And the timeline of "Dishwasher" shows ""
+
+  Scenario: An official page that is no address changes nothing
+    When the owner changes "Dishwasher" with:
+      | brand        | Siemens      |
+      | officialLink | not a page   |
+    Then it is refused at "input.officialLink" with "INVALID_ENTRY"
+    And "Dishwasher" has brand "Bosch"
 
   Scenario: A change is checked as a new item is
     When the owner changes "Dishwasher" with:

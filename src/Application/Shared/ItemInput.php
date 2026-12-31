@@ -27,6 +27,8 @@ final readonly class ItemInput
         public ?int $warrantyMonths = null,
         public ?string $warrantyNote = null,
         public ?string $returnBy = null,
+        public ?WeightInput $weight = null,
+        public ?string $about = null,
     ) {
     }
 
@@ -58,6 +60,8 @@ final readonly class ItemInput
             $warrantyGiven ? $change->warrantyMonths : null,
             self::text($pick('warrantyNote', $this->warrantyNote, $change->warrantyNote)),
             self::text($pick('returnBy', $this->returnBy, $change->returnBy)),
+            in_array('weight', $given, true) ? $change->weight : $this->weight,
+            self::text($pick('about', $this->about, $change->about)),
         );
     }
 

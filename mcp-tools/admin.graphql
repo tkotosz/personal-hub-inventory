@@ -21,7 +21,7 @@ query InventoryGet($id: ID!)
     id name brand model details serialNumber quantity location acquired acquiredOn
     category { id name }
     price { amount currency }
-    warrantyUntil warrantyNote returnBy status goneOn goneAmount { amount currency }
+    warrantyUntil warrantyNote returnBy weight { grams from } about officialLink { url } status goneOn goneAmount { amount currency }
     nextReminderAt deletedAt
     purchase {
       id shop seller orderNumber orderedOn orderLink total { amount currency }
@@ -41,7 +41,7 @@ mutation InventoryAddPurchase($input: CreatePurchaseInput!)
 }
 
 mutation InventoryAdd($input: CreateItemInput!)
-@mcpTool(name: "inventory_add", description: "Adds one item without an order (a gift, an old thing, a cash buy without papers), or to an existing purchase (`purchaseId`). Only `name` is needed; the rest as in inventory_add_purchase: brand, model, details, serialNumber, quantity, category by name, location (where it is: 'garage'), acquired BOUGHT|GIFT|OTHER, acquiredOn (YYYY-MM-DD, or only YYYY-MM or YYYY for old things), price {amount: \"12990\", currency: \"HUF\"} or {amount: \"19.90\", currency: \"EUR\"}, warrantyUntil or warrantyMonths (from acquiredOn, which then needs a full day), warrantyNote, returnBy.") {
+@mcpTool(name: "inventory_add", description: "Adds one item without an order (a gift, an old thing, a cash buy without papers), or to an existing purchase (`purchaseId`). Only `name` is needed; the rest as in inventory_add_purchase: brand, model, details, serialNumber, quantity, category by name, location (where it is: 'garage'), acquired BOUGHT|GIFT|OTHER, acquiredOn (YYYY-MM-DD, or only YYYY-MM or YYYY for old things), price {amount: \"12990\", currency: \"HUF\"} or {amount: \"19.90\", currency: \"EUR\"}, warrantyUntil or warrantyMonths (from acquiredOn, which then needs a full day), warrantyNote, returnBy, weight of one piece {grams: 940, from: MAKER} (SCALE only when the owner weighed it), about (what the owner thinks of it, in their own words, for others to read), officialLink (the address of its official page).") {
   createItem(input: $input) {
     item { id name category { name } acquiredOn price { amount currency } warrantyUntil returnBy purchase { id shop } }
     userErrors { path code message }
@@ -51,7 +51,7 @@ mutation InventoryAdd($input: CreateItemInput!)
 mutation InventoryUpdate($id: ID!, $input: UpdateItemInput!)
 @mcpTool(name: "inventory_update", description: "Changes an item's fields: only those given change, one given null is cleared (as in inventory_add; `purchaseId` moves it to a purchase, null takes it off). Amounts as {amount: \"24990\", currency: \"HUF\"} or {amount: \"34.99\", currency: \"EUR\"}. To mark it gone use inventory_mark_gone.") {
   updateItem(id: $id, input: $input) {
-    item { id name brand model details quantity location category { name } acquiredOn price { amount currency } warrantyUntil warrantyNote returnBy purchase { id shop } }
+    item { id name brand model details quantity location category { name } acquiredOn price { amount currency } warrantyUntil warrantyNote returnBy weight { grams from } about officialLink { url } purchase { id shop } }
     userErrors { path code message }
   }
 }

@@ -8,11 +8,13 @@ namespace App\Domain;
  * What the owner says about an item: its name, brand, model, details (one line: size, color,
  * capacity), serial number, how many, where it is, how it came (bought, a gift), the day it
  * arrived, its price (its line on the order, all of them together), its warranty and its return
- * window. Every part is checked by the time it is here.
+ * window, what one piece weighs, and what the owner thinks of it (for others to read). Every part is
+ * checked by the time it is here.
  */
 final readonly class ItemFacts
 {
     public const int MAX_QUANTITY = 100000;
+    public const int MAX_ABOUT = 500;
 
     private function __construct(
         public ItemName $name,
@@ -28,6 +30,8 @@ final readonly class ItemFacts
         public ?Day $warrantyUntil,
         public ?string $warrantyNote,
         public ?Day $returnBy,
+        public ?Weight $weight,
+        public ?string $about,
     ) {
     }
 
@@ -46,6 +50,8 @@ final readonly class ItemFacts
         ?Day $warrantyUntil,
         ?string $warrantyNote,
         ?Day $returnBy,
+        ?Weight $weight,
+        ?string $about,
     ): self|InvalidInput {
         if ($quantity < 1 || $quantity > self::MAX_QUANTITY) {
             return new InvalidInput('INVALID_QUANTITY', ['input', 'quantity'], 'A quantity is a whole number from 1.');
@@ -65,6 +71,8 @@ final readonly class ItemFacts
             $warrantyUntil,
             $warrantyNote,
             $returnBy,
+            $weight,
+            $about,
         );
     }
 

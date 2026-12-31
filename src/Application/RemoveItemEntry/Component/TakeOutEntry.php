@@ -29,7 +29,7 @@ final readonly class TakeOutEntry
             return $item;
         }
         $now = $this->clock->now();
-        $touched = $item->touched($now);
+        $touched = $item->withoutEntry($entry->id, $now);
         $this->inventory->removeEntry($entry, $touched, $now);
 
         return new RemovedEntry($entry->id, $touched);

@@ -40,11 +40,12 @@ interface Inventory
     public function deletedItems(): array;
 
     /**
-     * Keeps a new item and announces it (`inventory.item.created`, its search document).
+     * Keeps a new item, with the link that is its official page when it has one, and announces it
+     * (`inventory.item.created`, its search document).
      *
      * @throws RuntimeException
      */
-    public function addItem(Item $item): void;
+    public function addItem(Item $item, ?Entry $officialLink = null): void;
 
     /**
      * Keeps a changed item and announces it: `inventory.item.$event` (`updated`, `gone`, `deleted`,
@@ -203,10 +204,11 @@ interface Inventory
      * Announces the search document of every item not deleted again, then
      * `inventory.searchReindex.completed` with the reindex id and the count (contract/search.md).
      *
-     * @return int how many documents
+     * @param int $sentBefore the documents of other things sent for it already
+     * @return int how many documents in all
      * @throws RuntimeException
      */
-    public function reindex(string $reindexId): int;
+    public function reindex(string $reindexId, int $sentBefore = 0): int;
 
     /**
      * Removes for good the items deleted before a moment (with their entries, links and reminders),

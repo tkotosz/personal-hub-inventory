@@ -8,6 +8,7 @@ use App\Tests\Application\DeleteItemContext;
 use App\Tests\Application\EntriesContext;
 use App\Tests\Application\InventoryContext;
 use App\Tests\Application\ItemStatusContext;
+use App\Tests\Application\KitsContext;
 use App\Tests\Application\OrderAlertsContext;
 use App\Tests\Application\OrderMailsContext;
 use App\Tests\Application\OrdersContext;
@@ -42,6 +43,7 @@ return new Config()->withProfile(
             OrderMailsContext::class,
             OrdersContext::class,
             OrderAlertsContext::class,
+            KitsContext::class,
         ),
     ),
 );

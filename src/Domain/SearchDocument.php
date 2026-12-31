@@ -8,7 +8,7 @@ use DateTimeZone;
 
 /**
  * An item as personal-hub's search service keeps it (contract/search.md): type `item`, its name,
- * brand and model as the title; its details, serial number, purchase (shop, seller, order
+ * brand and model as the title; its details, what the owner thinks of it, serial number, purchase (shop, seller, order
  * number), category, location and the words of its entries as the text; a link to its page, the
  * day it arrived, and its category and status as keywords. Its
  * words describe the thing, so search finds it by meaning too.
@@ -39,6 +39,7 @@ final readonly class SearchDocument
         $facts = $item->facts;
         $words = array_filter([
             $facts->details,
+            $facts->about,
             $facts->serialNumber,
             $purchase?->facts->shop,
             $purchase?->facts->seller,

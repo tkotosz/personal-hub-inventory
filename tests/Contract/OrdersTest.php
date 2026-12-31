@@ -389,6 +389,8 @@ final class OrdersTest extends TestCase
             null,
             null,
             null,
+            null,
+            null,
         ) : null;
 
         return $facts instanceof ItemFacts
