@@ -93,7 +93,7 @@ final readonly class HandleEvent
     {
         $result = match ($event->getType()) {
             'search.reindex.requested' => $this->pipelines->run(AnswerReindex::class, self::reindex($event)),
-            'files.file.updated', 'files.file.deleted', 'files.file.restored', 'files.file.purged'
+            'files.file.updated', 'files.file.moved', 'files.file.deleted', 'files.file.restored', 'files.file.purged'
                 => $this->pipelines->run(ForgetSitePictures::class, self::file($event)),
             default => null, // bound by mistake: nothing to do
         };
