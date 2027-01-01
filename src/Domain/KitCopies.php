@@ -29,6 +29,24 @@ final readonly class KitCopies
     }
 
     /**
+     * The items a visitor can read of in a kit: its things, its bags, the one it describes.
+     *
+     * @return list<string> their ids
+     */
+    public function itemsShown(Kit $kit): array
+    {
+        if (!$this->hasAny($kit)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter([
+            $kit->content->describesId,
+            ...array_map(static fn (KitBag $b): ?string => $b->itemId, $this->bags($kit->content)),
+            ...array_map(static fn (KitLine $l): ?string => $l->itemId, $this->lines($kit->content->lines())),
+        ], is_string(...))));
+    }
+
+    /**
      * @param array<string, string> $slugs the addresses of the kits, by id
      * @param string $key what the names of its pictures are made with
      * @return ?KitCopy null when there is nothing of it to show
@@ -164,7 +182,7 @@ final readonly class KitCopies
 
         return array_values(array_filter($content->bags, fn (KitBag $bag): bool
             => ($bag->itemId === null || $this->item($bag->itemId) !== null)
-                && !self::isPrivate($bag, $lines)
+                && !$this->isPrivate($bag, $lines)
                 && $this->canBeNamed($lines, static fn (KitLine $line): bool => $line->bag === $bag->name)));
     }
 
@@ -204,18 +222,21 @@ final readonly class KitCopies
 
     private function officialLink(Item $item): ?string
     {
-        return array_find(
+        $url = array_find(
             $this->entries[$item->id] ?? [],
             static fn (Entry $entry): bool => $entry->id === $item->officialLinkId,
         )?->url;
+
+        // one kept from before such an address was refused
+        return $url === null || WebAddress::hasLogin($url) ? null : $url;
     }
 
-    /** The file of its first photo. */
+    /** The file of the photo the owner chose for visitors; never another one in its place. */
     private function photoOf(Item $item): ?string
     {
         return array_find(
             $this->entries[$item->id] ?? [],
-            static fn (Entry $entry): bool => $entry->isPhoto(),
+            static fn (Entry $entry): bool => $entry->id === $item->sitePhotoId && $entry->isPhoto(),
         )?->file?->fileId;
     }
 
@@ -257,13 +278,25 @@ final readonly class KitCopies
         return $own === null ? null : $slugs[$own->id] ?? null;
     }
 
-    /** @param list<KitLine> $lines */
-    private static function isPrivate(KitBag $bag, array $lines): bool
+    /**
+     * Whether a private line is the bag itself: the same item, or a thing of the same name. A line of something gone
+     * does not count by its name: the bag may be another one, and nobody said it is private.
+     *
+     * @param list<KitLine> $lines
+     */
+    private function isPrivate(KitBag $bag, array $lines): bool
     {
-        return $bag->itemId !== null && array_any(
-            $lines,
-            static fn (KitLine $line): bool => $line->itemId === $bag->itemId && $line->isPrivate,
-        );
+        return array_any($lines, fn (KitLine $line): bool => $line->isPrivate && (
+            ($bag->itemId !== null && $line->itemId === $bag->itemId)
+            || Words::fold($this->nameOf($line)) === Words::fold($bag->name)
+        ));
+    }
+
+    private function nameOf(KitLine $line): string
+    {
+        $name = $line->itemId === null ? $line->name : ($this->items[$line->itemId] ?? null)?->facts->name->asString();
+
+        return $name ?? '';
     }
 
     /** @param list<KitBag> $bags */

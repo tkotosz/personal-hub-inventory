@@ -72,6 +72,7 @@ final class Shapes
             'weight' => self::weight($facts->weight),
             'about' => $facts->about,
             'officialLink' => $view->officialLink === null ? null : self::entry($view->officialLink),
+            'sitePhoto' => $view->sitePhoto === null ? null : self::entry($view->sitePhoto),
             'status' => $item->status->value,
             'goneOn' => $item->goneOn?->iso,
             'goneAmount' => self::money($item->goneAmount),

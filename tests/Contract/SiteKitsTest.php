@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Contract;
 
+use App\Domain\Entry;
 use App\Domain\Item;
 use App\Domain\ItemStatus;
 use App\Domain\Kit;
@@ -232,7 +233,9 @@ final class SiteKitsTest extends TestCase
         $stores = $adapter();
         $kit = self::weekend($stores, ['photo one']);
         $tent = self::item($stores, '1');
-        $stores->inventory->addEntry(InventedKits::picture('e1', $tent->id, 'photo of the tent'), $tent);
+        $photo = InventedKits::picture('e1', $tent->id, 'photo of the tent');
+        $stores->inventory->addEntry($photo, $tent);
+        $stores->inventory->chooseSitePhoto($tent->withSitePhoto($photo->id, InventedKits::at()));
         self::assertSame([], $stores->site->waiting(9, InventedKits::at()));
         $stores->site->putOn($kit->id, self::slug('weekend'), InventedKits::at());
         $names = self::waiting($stores);
@@ -271,6 +274,89 @@ final class SiteKitsTest extends TestCase
         $stores->site->putOn($kit->id, self::slug('weekend'), InventedKits::at());
         self::assertNotContains($names['photo one'], self::waiting($stores), 'an old address leads nowhere');
         self::assertNull(self::picture($stores, $names['photo one'], 'small'));
+    }
+
+    /** @param Closure(): SiteStores $adapter */
+    #[DataProvider('adapters')]
+    public function testThePhotoChosenIsThereAtOnceAndGoneAtOnce(Closure $adapter): void
+    {
+        $stores = $adapter();
+        $stores->site->putOn(self::weekend($stores)->id, self::slug('weekend'), InventedKits::at());
+        $label = InventedKits::picture('e1', InventedKits::id('1'), 'label');
+        $lake = InventedKits::picture('e2', InventedKits::id('1'), 'lake');
+        foreach ([$label, $lake] as $photo) {
+            $stores->inventory->addEntry($photo, self::item($stores, '1'));
+        }
+        self::assertSame([], self::waiting($stores), 'none was chosen');
+
+        $stores->inventory->chooseSitePhoto(self::item($stores, '1')->withSitePhoto($lake->id, InventedKits::at()));
+        ['lake' => $name] = self::waiting($stores);
+        $stores->site->keep($name, new MadePicture('small', 'large', 16, 12));
+        self::assertSame($name, Found::at(self::first($stores, 'picture'), 'name'));
+
+        $stores->inventory->removeEntry(
+            $lake,
+            self::item($stores, '1')->withoutEntry($lake->id, InventedKits::at()),
+            InventedKits::at(),
+        );
+        self::assertNull(self::item($stores, '1')->sitePhotoId);
+        self::assertNull(self::first($stores, 'picture'));
+        self::assertNull(self::picture($stores, $name, 'small'));
+        self::assertSame([], self::waiting($stores), 'no other takes its place');
+    }
+
+    /** @param Closure(): SiteStores $adapter */
+    #[DataProvider('adapters')]
+    public function testAChangeThatReadTheItemEarlierLeavesThePhotoAsItIsNow(Closure $adapter): void
+    {
+        $stores = $adapter();
+        $stores->site->putOn(self::weekend($stores)->id, self::slug('weekend'), InventedKits::at());
+        $tent = self::item($stores, '1');
+        $label = InventedKits::picture('e1', $tent->id, 'label');
+        $lake = InventedKits::picture('e2', $tent->id, 'lake');
+        $stores->inventory->addEntry($label, $tent);
+        $stores->inventory->addEntry($lake, $tent);
+        $stores->inventory->chooseSitePhoto($tent->withSitePhoto($label->id, InventedKits::at()));
+        $chosen = self::item($stores, '1');
+        self::assertSame(['label'], array_keys(self::waiting($stores)));
+
+        $stores->inventory->chooseSitePhoto($chosen->withSitePhoto(null, InventedKits::at()));
+        $stores->inventory->saveItem($chosen->touched(InventedKits::at()), 'updated');
+        $note = Entry::note(InventedKits::id('e3'), $tent->id, InventedKits::at(), 'Washed');
+        self::assertInstanceOf(Entry::class, $note);
+        $stores->inventory->addEntry($note, $chosen->touched(InventedKits::at()));
+        $touched = $chosen->withoutEntry($note->id, InventedKits::at());
+        $stores->inventory->removeEntry($note, $touched, InventedKits::at());
+        self::assertNull(self::item($stores, '1')->sitePhotoId);
+        self::assertSame([], self::waiting($stores), 'the photo taken away stays away');
+
+        // the other way round: one chosen since stays, and goes with its entry
+        $stores->inventory->chooseSitePhoto($tent->withSitePhoto($lake->id, InventedKits::at()));
+        $stores->inventory->saveItem($tent->touched(InventedKits::at()), 'updated');
+        self::assertSame(['lake'], array_keys(self::waiting($stores)));
+        $stores->inventory->removeEntry($lake, $tent->withoutEntry($lake->id, InventedKits::at()), InventedKits::at());
+        self::assertNull(self::item($stores, '1')->sitePhotoId);
+        self::assertSame([], self::waiting($stores));
+    }
+
+    /** @param Closure(): SiteStores $adapter */
+    #[DataProvider('adapters')]
+    public function testAPhotoChosenForAnItemReadEarlierChangesNothingElseOfIt(Closure $adapter): void
+    {
+        $stores = $adapter();
+        $stores->site->putOn(self::weekend($stores)->id, self::slug('weekend'), InventedKits::at());
+        $tent = self::item($stores, '1');
+        $photo = InventedKits::picture('e1', $tent->id, 'lake');
+        $stores->inventory->addEntry($photo, $tent);
+        $sold = $tent->gone(ItemStatus::Sold, InventedKits::day('2026-12-01'), null, InventedKits::at());
+        $stores->inventory->saveItem(self::right($sold), 'gone');
+
+        $stores->inventory->chooseSitePhoto($tent->withSitePhoto($photo->id, InventedKits::at()));
+
+        self::assertSame($photo->id, self::item($stores, '1')->sitePhotoId);
+        self::assertSame(ItemStatus::Sold, self::item($stores, '1')->status);
+        self::assertSame(['Stove'], self::things($stores));
+        self::assertSame([], self::waiting($stores));
     }
 
     /** @param Closure(): SiteStores $adapter */

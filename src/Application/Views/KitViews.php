@@ -8,6 +8,7 @@ use App\Application\Shared\SlugFor;
 use App\Domain\Item;
 use App\Domain\Kit;
 use App\Domain\KitBag;
+use App\Domain\KitCopies;
 use App\Domain\KitGroup;
 use App\Domain\KitLine;
 use App\Domain\Kits;
@@ -63,22 +64,42 @@ final readonly class KitViews
         $items = array_map(static fn (ItemView $v): Item => $v->item, $views);
 
         $pages = $kits === [] ? [] : $this->site->pages();
+        $private = $kits === [] ? [] : $this->privateItems();
 
         return array_map(
             fn (Kit $kit): KitView
-                => self::view($kit, $views, $items, $pages[$kit->id] ?? null, $this->slugs->kit($kit)),
+                => self::view($kit, $views, $items, $private, $pages[$kit->id] ?? null, $this->slugs->kit($kit)),
             $kits,
         );
     }
 
     /**
+     * The items a line of any kit says are only for the owner. Each line says it for itself, so visitors can still read
+     * of one in another line.
+     *
+     * @return list<string> their ids
+     * @throws RuntimeException
+     */
+    private function privateItems(): array
+    {
+        $lines = array_merge(...array_map(static fn (Kit $k): array => $k->content->lines(), $this->kits->kits()));
+
+        return array_values(array_filter(
+            array_map(static fn (KitLine $l): ?string => $l->isPrivate ? $l->itemId : null, $lines),
+            is_string(...),
+        ));
+    }
+
+    /**
      * @param array<string, ItemView> $views
      * @param array<string, Item> $items
+     * @param list<string> $private the items that are only for the owner somewhere
      */
     private static function view(
         Kit $kit,
         array $views,
         array $items,
+        array $private,
         ?SitePage $site,
         string $siteSlug,
     ): KitView {
@@ -114,6 +135,10 @@ final readonly class KitViews
             ), $content->bags),
             $site,
             $siteSlug,
+            array_map(static fn (string $id): ItemView => $views[$id], array_values(array_intersect(
+                new KitCopies([], $items, [])->itemsShown($kit),
+                $private,
+            ))),
         );
     }
 }

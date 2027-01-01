@@ -92,9 +92,12 @@ final class InventoryTest extends TestCase
             self::money('30.00', 'EUR'),
             self::at('2026-12-13T10:00:00.123456Z'),
             self::at('2026-12-13T10:05:00.654321Z'),
+            officialLinkId: self::B,
+            sitePhotoId: self::P,
         );
 
         $inventory->addItem($item);
+        $inventory->chooseSitePhoto($item);
 
         self::assertEquals($item, $inventory->item(self::A));
         self::assertNull($inventory->item(self::B));

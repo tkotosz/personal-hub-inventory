@@ -146,6 +146,9 @@ extension is missing: harmless here):
   `SiteCopies::hold()` first in its transaction and `renew()` at its end; a new way to change one needs both, and a case
   in `tests/Contract/SiteKitsTest.php`.
 - A change of `KitCopies` reaches the kits on the site when the worker starts (`RenewSiteKits`).
+- No photo of an item is public but the one in `Item::$sitePhotoId`, which only `ChooseSitePhoto` sets. Never fall back to
+  another photo. An item is written whole from what was read earlier, so its column is left out of that
+  (`InventoryRows::itemRow()`): only `chooseSitePhoto()` writes it and `removeEntry()` clears it.
 - `PostgresPublicKits` reads only `site_kits`, `site_kit_slugs` and `site_kit_pictures`.
 - The picture endpoint (`src/Presentation/Http/Site/`) is routed from outside by its exact path; every other path is for
   the hub's network only.

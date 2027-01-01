@@ -24,6 +24,7 @@ use App\Application\ShowPublicKit\Data\PublicKitQuery;
 use App\Application\ShowPublicKit\ShowPublicKit;
 use App\Application\TakeKitOffSite\Data\KitToHide;
 use App\Application\TakeKitOffSite\TakeKitOffSite;
+use App\Application\Views\ItemView;
 use App\Application\Views\KitView;
 use App\Domain\Entry;
 use App\Domain\Kit;
@@ -143,6 +144,15 @@ final class KitsOnSiteContext implements Context
     public function isNotOnTheSite(string $name): void
     {
         Assert::null($this->view($name)->site);
+    }
+
+    #[Then('visitors can see in the kit :name what is private elsewhere: :things')]
+    public function showsWhatIsPrivate(string $name, string $things): void
+    {
+        Assert::same(implode(', ', array_map(
+            static fn (ItemView $item): string => $item->item->facts->name->asString(),
+            $this->view($name)->privateElsewhere,
+        )), $things);
     }
 
     #[Then('visitors see no kits')]

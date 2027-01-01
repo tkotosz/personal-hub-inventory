@@ -9,7 +9,7 @@ use DateTimeImmutable;
 /**
  * Something the owner has or had: its facts, its category, the purchase it came with, and its
  * status: in use, or gone (returned, sold, …) since a day, with the refund or the price of a sale;
- * and which of its links is its official page.
+ * which of its links is its official page, and which of its photos visitors of the owner's site see.
  * Gone is not deleted: deleting is for mistakes, restorable for 30 days, then purged.
  */
 final readonly class Item
@@ -26,6 +26,7 @@ final readonly class Item
         public DateTimeImmutable $updatedAt,
         public ?DateTimeImmutable $deletedAt = null,
         public ?string $officialLinkId = null,
+        public ?string $sitePhotoId = null,
     ) {
     }
 
@@ -59,6 +60,7 @@ final readonly class Item
             $at,
             $this->deletedAt,
             $this->officialLinkId,
+            $this->sitePhotoId,
         );
     }
 
@@ -77,13 +79,36 @@ final readonly class Item
             $this->updatedAt,
             $this->deletedAt,
             $entryId,
+            $this->sitePhotoId,
         );
     }
 
-    /** Touched: an entry was taken out, and with it the official page when it was that. */
+    /** Visitors of the owner's site see this photo of its own (null: none). */
+    public function withSitePhoto(?string $entryId, DateTimeImmutable $at): self
+    {
+        return new self(
+            $this->id,
+            $this->facts,
+            $this->categoryId,
+            $this->purchaseId,
+            $this->status,
+            $this->goneOn,
+            $this->goneAmount,
+            $this->createdAt,
+            $at,
+            $this->deletedAt,
+            $this->officialLinkId,
+            $entryId,
+        );
+    }
+
+    /**
+     * Touched: an entry was taken out, and with it the official page or the photo on the site when it was that. No
+     * other takes its place: the owner chooses what visitors see.
+     */
     public function withoutEntry(string $entryId, DateTimeImmutable $at): self
     {
-        $touched = $this->touched($at);
+        $touched = $this->sitePhotoId === $entryId ? $this->withSitePhoto(null, $at) : $this->touched($at);
 
         return $this->officialLinkId === $entryId ? $touched->withOfficialLink(null) : $touched;
     }
@@ -170,6 +195,7 @@ final readonly class Item
             $at,
             $this->deletedAt,
             $this->officialLinkId,
+            $this->sitePhotoId,
         );
     }
 
@@ -187,6 +213,7 @@ final readonly class Item
             $this->updatedAt,
             $at,
             $this->officialLinkId,
+            $this->sitePhotoId,
         );
     }
 }

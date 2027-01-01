@@ -76,7 +76,7 @@ final class HandleEventTest extends TestCase
         self::assertEquals([new ReindexAsked('r2', null)], $received);
     }
 
-    public function testAFileThatIsAnotherOneNow(): void
+    public function testAFileThatIsAnotherOneNowOrElsewhere(): void
     {
         $received = [];
         $handle = self::handler(Pipeline::for(FileChanged::class)->pipe(
@@ -87,13 +87,13 @@ final class HandleEventTest extends TestCase
             },
         ), ForgetSitePictures::class);
 
-        foreach (['updated', 'deleted', 'restored', 'purged'] as $change) {
+        foreach (['updated', 'moved', 'deleted', 'restored', 'purged'] as $change) {
             self::assertContains("files.file.$change", Subscriptions::PATTERNS);
             $data = ['id' => "f $change", 'path' => 'inventory/kits/k1/left.jpg'];
             $handle(new CloudEvent("e $change", 'files', "files.file.$change", $data));
         }
 
-        self::assertSame(['f updated', 'f deleted', 'f restored', 'f purged'], $received);
+        self::assertSame(['f updated', 'f moved', 'f deleted', 'f restored', 'f purged'], $received);
     }
 
     public function testAUseCaseThatBrokeThrows(): void

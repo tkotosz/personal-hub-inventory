@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Ports\Http;
 
+use App\Application\ChooseSitePhoto\ChooseSitePhoto;
+use App\Application\ChooseSitePhoto\Data\SitePhotoChoice;
 use App\Application\CreatePurchase\CreatePurchase;
 use App\Application\CreatePurchase\Data\NewPurchase;
 use App\Application\ListItems\Data\ItemsQuery;
@@ -93,6 +95,30 @@ final class AdminGraphQLEndpointTest extends TestCase
             ['data' => ['updateItem' => ['item' => null, 'userErrors' => [['path' => ['id'], 'code' => 'NOT_FOUND']]]]],
             Responses::json($answer),
         );
+    }
+
+    public function testThePhotoForTheSiteChosenAndTakenAway(): void
+    {
+        $choose = StandIn::giving(new InvalidInput('NOT_A_PHOTO', ['entryId'], 'No photo.'));
+
+        $answer = self::send(self::query(
+            'mutation { chooseSitePhoto(itemId: "i1", entryId: "e1") { item { id } userErrors { path code } } }',
+        ), [ChooseSitePhoto::class => $choose]);
+
+        self::assertEquals(new SitePhotoChoice('i1', 'e1'), $choose->received());
+        self::assertSame(['data' => ['chooseSitePhoto' => [
+            'item' => null,
+            'userErrors' => [['path' => ['entryId'], 'code' => 'NOT_A_PHOTO']],
+        ]]], Responses::json($answer));
+
+        foreach (['', ', entryId: null'] as $none) {
+            $choose = StandIn::giving(new NotFound('i1'));
+            self::send(
+                self::query("mutation { chooseSitePhoto(itemId: \"i1\"$none) { userErrors { code } } }"),
+                [ChooseSitePhoto::class => $choose],
+            );
+            self::assertEquals(new SitePhotoChoice('i1', null), $choose->received());
+        }
     }
 
     public function testGoneWithAnAmountAndANotAllowedChange(): void

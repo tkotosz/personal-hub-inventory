@@ -81,14 +81,23 @@ final class InMemoryInventory implements Inventory
         if ($officialLink !== null) {
             $this->entries[$officialLink->id] = $officialLink;
         }
-        $this->items[$item->id] = $item;
+        $this->keep($item);
         $this->announceItem($item, 'created');
     }
 
     public function saveItem(Item $item, string $event): void
     {
-        $this->items[$item->id] = $item;
+        $this->keep($item);
         $this->announceItem($item, $event);
+    }
+
+    public function chooseSitePhoto(Item $item): void
+    {
+        $kept = ($this->items[$item->id] ?? null)?->withSitePhoto($item->sitePhotoId, $item->updatedAt);
+        if ($kept !== null) {
+            $this->items[$item->id] = $kept;
+            $this->announceItem($kept, 'updated');
+        }
     }
 
     public function purchase(string $id): ?Purchase
@@ -202,6 +211,10 @@ final class InMemoryInventory implements Inventory
     public function removeEntry(Entry $entry, Item $touched, DateTimeImmutable $at): void
     {
         unset($this->entries[$entry->id]);
+        $item = $this->items[$entry->itemId] ?? null;
+        if ($item?->sitePhotoId === $entry->id) {
+            $this->items[$item->id] = $item->withSitePhoto(null, $at);
+        }
         $this->saveItem($touched, 'updated');
     }
 
@@ -293,6 +306,13 @@ final class InMemoryInventory implements Inventory
             )) : ''),
             $document,
         )));
+    }
+
+    /** All of it but the photo for visitors, which stays as it is kept. */
+    private function keep(Item $item): void
+    {
+        $photo = ($this->items[$item->id] ?? null)?->sitePhotoId;
+        $this->items[$item->id] = $item->withSitePhoto($photo, $item->updatedAt);
     }
 
     /** @return list<Entry> */

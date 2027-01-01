@@ -7,10 +7,12 @@ namespace App\Application\Shared;
 use App\Domain\Entry;
 use App\Domain\Ids;
 use App\Domain\InvalidInput;
+use App\Domain\WebAddress;
 
 /**
  * An item's official page, given by its address: the item's own link of that address, or a new one.
- * The result is the link's entry; null when no address was given.
+ * The result is the link's entry; null when no address was given. Visitors of the owner's site get the address, so one
+ * with a user name or password in it is refused, also when it is a link of the item already.
  */
 final readonly class OfficialLink
 {
@@ -24,6 +26,13 @@ final readonly class OfficialLink
         $address = trim($address ?? '');
         if ($address === '') {
             return null;
+        }
+        if (WebAddress::hasLogin($address)) {
+            return new InvalidInput(
+                'INVALID_ENTRY',
+                ['input', 'officialLink'],
+                'An official page has no user name or password in its address: others may see it.',
+            );
         }
         foreach ($entries as $entry) {
             if ($entry->url === $address) {

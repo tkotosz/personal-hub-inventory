@@ -45,7 +45,7 @@ final readonly class InventoryRows
         . 'location, acquired, acquired_on, purchase_id, price_minor, price_currency, '
         . "to_char(warranty_until, 'YYYY-MM-DD') AS warranty_until, warranty_note, "
         . "to_char(return_by, 'YYYY-MM-DD') AS return_by, status, to_char(gone_on, 'YYYY-MM-DD') AS gone_on, "
-        . 'gone_minor, gone_currency, weight_grams, weight_from, about, official_link_id, '
+        . 'gone_minor, gone_currency, weight_grams, weight_from, about, official_link_id, site_photo_id, '
         . "to_char(created_at AT TIME ZONE 'UTC', " . self::TEXT . ') AS created_at, '
         . "to_char(updated_at AT TIME ZONE 'UTC', " . self::TEXT . ') AS updated_at, '
         . "to_char(deleted_at AT TIME ZONE 'UTC', " . self::TEXT . ') AS deleted_at';
@@ -62,7 +62,7 @@ final readonly class InventoryRows
     public const string FILE_COLUMNS = 'id, purchase_id, file_id, file_path, file_name, media_type, size, role, '
         . "to_char(created_at AT TIME ZONE 'UTC', " . self::TEXT . ') AS created_at';
 
-    /** @return array<string, string|int|null> the item's columns' values, by name */
+    /** @return array<string, string|int|null> by name, the item's columns' values that every change of it writes */
     public static function itemRow(Item $item): array
     {
         $facts = $item->facts;
@@ -147,6 +147,7 @@ final readonly class InventoryRows
             self::moment($row, 'updated_at') ?? throw new RuntimeException('A stored item has no time'),
             self::moment($row, 'deleted_at'),
             self::nullableString($row, 'official_link_id'),
+            self::nullableString($row, 'site_photo_id'),
         );
     }
 

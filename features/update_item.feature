@@ -6,7 +6,8 @@ Feature: Change an item
   Rules:
     - Only the fields given change; a field given empty is cleared.
     - The same rules hold as when adding it.
-    - The official page is the item's link of the address given, or a new one; cleared, the link stays.
+    - The official page is the item's link of the address given, or a new one; cleared, the link stays. It has no user
+      name or password in its address, as others may see it.
     - Its search document follows.
 
   Background:
@@ -74,6 +75,19 @@ Feature: Change an item
       | officialLink | not a page   |
     Then it is refused at "input.officialLink" with "INVALID_ENTRY"
     And "Dishwasher" has brand "Bosch"
+
+  Scenario Outline: An official page with a user name or password is refused, also when it is a link already
+    Given the owner added the link "<address>" titled "Mine" to "Dishwasher"
+    When the owner changes "Dishwasher" with:
+      | officialLink | <address> |
+    Then it is refused at "input.officialLink" with "INVALID_ENTRY"
+    And "Dishwasher" has officialLink ""
+
+    Examples:
+      | address                               |
+      | https://anna:secret@bosch.example/one |
+      | https://anna@bosch.example/one        |
+      | https://:secret@bosch.example/one     |
 
   Scenario: A change is checked as a new item is
     When the owner changes "Dishwasher" with:
