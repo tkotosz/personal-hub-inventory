@@ -17,8 +17,9 @@ use Turnout\Pipeline\Pipeline;
 /**
  * GET /metrics (personal-hub contract): Prometheus text, metric names `inventory_…`, read from the
  * database at each scrape: the events waiting in the outbox (an outbox that does not drain means
- * the worker or the broker is down; the platform's alert reads it), the items in use, and the mails
- * waiting to be read (they do not drain when the Claude API cannot be asked).
+ * the worker or the broker is down; the platform's alert reads it), the items in use, the mails
+ * waiting to be read (they do not drain when the Claude API cannot be asked), and the kits visitors of the
+ * owner's site see.
  */
 final readonly class MetricsEndpoint
 {
@@ -48,11 +49,15 @@ final readonly class MetricsEndpoint
             '# HELP inventory_order_mails_waiting Mails about orders not read yet.',
             '# TYPE inventory_order_mails_waiting gauge',
             'inventory_order_mails_waiting ' . $this->count('order_mails WHERE read_at IS NULL'),
+            '# HELP inventory_kits_on_site Kits visitors of the owner\'s site see.',
+            '# TYPE inventory_kits_on_site gauge',
+            'inventory_kits_on_site ' . $this->count('site_kits WHERE content IS NOT NULL'),
         ]) . "\n";
     }
 
     /**
-     * @param 'outbox'|"items WHERE status = 'IN_USE' AND deleted_at IS NULL"|'order_mails WHERE read_at IS NULL' $table
+     * @param 'outbox'|"items WHERE status = 'IN_USE' AND deleted_at IS NULL"|'order_mails WHERE read_at IS NULL'
+     *     |'site_kits WHERE content IS NOT NULL' $table
      */
     private function count(string $table): int
     {

@@ -10,11 +10,18 @@ use App\Application\DeleteKit\Data\KitDeletion;
 use App\Application\DeleteKit\DeleteKit;
 use App\Application\SaveKit\Data\KitWriting;
 use App\Application\SaveKit\SaveKit;
+use App\Application\SetKitPhotos\Data\KitPhotosChange;
+use App\Application\SetKitPhotos\SetKitPhotos;
 use App\Application\Shared\KitBagInput;
 use App\Application\Shared\KitGroupInput;
 use App\Application\Shared\KitInput;
 use App\Application\Shared\KitLineInput;
+use App\Application\Shared\KitPhotoInput;
 use App\Application\Shared\WeightInput;
+use App\Application\ShowKitOnSite\Data\KitToShow;
+use App\Application\ShowKitOnSite\ShowKitOnSite;
+use App\Application\TakeKitOffSite\Data\KitToHide;
+use App\Application\TakeKitOffSite\TakeKitOffSite;
 use App\Domain\InvalidInput;
 use App\Domain\NotAllowed;
 use App\Domain\NotFound;
@@ -117,6 +124,82 @@ final class KitsGraphQLTest extends TestCase
             'deletedKitId' => null,
             'userErrors' => [['path' => ['id'], 'code' => 'NOT_FOUND']],
         ]]], $answer);
+    }
+
+    public function testAKitsPhotosAreTheCommand(): void
+    {
+        $standIn = StandIn::giving(new InvalidInput('NO_SUCH_BAG', ['photos', '0', 'outlines', '0', 'bag'], 'No.'));
+
+        $answer = self::send(
+            'mutation { setKitPhotos(id: "k1", version: 3, photos: [{ fileId: "f1", path: "inventory/kits/a.jpg", '
+            . 'name: "a.jpg", mediaType: "image/jpeg", size: 9, title: "Left", width: 800, height: 600, '
+            . 'outlines: [{ bag: "Pail", path: "M1 1L9 9Z" }] }]) { kit { id } userErrors { path code } } }',
+            SetKitPhotos::class,
+            $standIn,
+        );
+
+        self::assertEquals(new KitPhotosChange('k1', 3, [self::photo()]), $standIn->received());
+        self::assertSame(['data' => ['setKitPhotos' => [
+            'kit' => null,
+            'userErrors' => [['path' => ['photos', '0', 'outlines', '0', 'bag'], 'code' => 'NO_SUCH_BAG']],
+        ]]], $answer);
+    }
+
+    public function testAKitIsWrittenWithItsPhotos(): void
+    {
+        $standIn = StandIn::giving(new NotAllowed('KIT_CHANGED', 'No.'));
+
+        self::send(
+            'mutation { saveKit(input: { name: "Weekend", photos: [{ fileId: "f1", path: "inventory/kits/a.jpg", '
+            . 'name: "a.jpg", mediaType: "image/jpeg", size: 9, title: "Left", width: 800, height: 600, '
+            . 'outlines: [{ bag: "Pail", path: "M1 1L9 9Z" }] }] }) { kit { id } } }',
+            SaveKit::class,
+            $standIn,
+        );
+
+        self::assertEquals(new KitWriting(new KitInput('Weekend', photos: [self::photo()])), $standIn->received());
+    }
+
+    public function testAKitPutOnTheSiteIsTheCommand(): void
+    {
+        $standIn = StandIn::giving(new InvalidInput('SLUG_TAKEN', ['input', 'slug'], 'No.'));
+
+        $answer = self::send(
+            'mutation { showKitOnSite(input: { kitId: "k1", slug: "weekend" }) '
+            . '{ kit { id } userErrors { path code } } }',
+            ShowKitOnSite::class,
+            $standIn,
+        );
+
+        self::assertEquals(new KitToShow('k1', 'weekend'), $standIn->received());
+        self::assertSame(['data' => ['showKitOnSite' => [
+            'kit' => null,
+            'userErrors' => [['path' => ['input', 'slug'], 'code' => 'SLUG_TAKEN']],
+        ]]], $answer);
+    }
+
+    public function testAKitTakenOffTheSiteIsTheCommand(): void
+    {
+        $standIn = StandIn::giving(new NotFound('k1', 'No such kit'));
+
+        $answer = self::send(
+            'mutation { takeKitOffSite(id: "k1") { kit { id } userErrors { path code } } }',
+            TakeKitOffSite::class,
+            $standIn,
+        );
+
+        self::assertEquals(new KitToHide('k1'), $standIn->received());
+        self::assertSame(['data' => ['takeKitOffSite' => [
+            'kit' => null,
+            'userErrors' => [['path' => ['id'], 'code' => 'NOT_FOUND']],
+        ]]], $answer);
+    }
+
+    private static function photo(): KitPhotoInput
+    {
+        return new KitPhotoInput('f1', 'inventory/kits/a.jpg', 'a.jpg', 'image/jpeg', 9, 'Left', 800, 600, [
+            ['Pail', 'M1 1L9 9Z'],
+        ]);
     }
 
     /** @param class-string $useCase */

@@ -12,12 +12,19 @@ use App\Application\ListKits\Data\KitsQuery;
 use App\Application\ListKits\ListKits;
 use App\Application\SaveKit\Data\KitWriting;
 use App\Application\SaveKit\SaveKit;
+use App\Application\SetKitPhotos\Data\KitPhotosChange;
+use App\Application\SetKitPhotos\SetKitPhotos;
 use App\Application\Shared\KitBagInput;
 use App\Application\Shared\KitGroupInput;
 use App\Application\Shared\KitInput;
 use App\Application\Shared\KitLineInput;
+use App\Application\Shared\KitPhotoInput;
 use App\Application\ShowKit\Data\KitQuery;
 use App\Application\ShowKit\ShowKit;
+use App\Application\ShowKitOnSite\Data\KitToShow;
+use App\Application\ShowKitOnSite\ShowKitOnSite;
+use App\Application\TakeKitOffSite\Data\KitToHide;
+use App\Application\TakeKitOffSite\TakeKitOffSite;
 use App\Application\Views\KitBagView;
 use App\Application\Views\KitGroupView;
 use App\Application\Views\KitLineView;
@@ -25,9 +32,12 @@ use App\Application\Views\KitView;
 use App\Domain\InvalidInput;
 use App\Domain\Kit;
 use App\Domain\KitFact;
+use App\Domain\KitOutline;
+use App\Domain\KitPhoto;
 use App\Domain\KitSum;
 use App\Domain\NotAllowed;
 use App\Domain\NotFound;
+use App\Domain\Site;
 use RuntimeException;
 use Turnout\Pipeline\BrokenPipe;
 use Turnout\Pipelines;
@@ -35,7 +45,7 @@ use Turnout\Pipelines;
 /** The kits' fields of the admin subgraph (`schema/admin.graphql`), each running its use case. */
 final readonly class KitResolvers
 {
-    public function __construct(private Pipelines $pipelines, private Shapes $shapes)
+    public function __construct(private Pipelines $pipelines, private Shapes $shapes, private Site $site)
     {
     }
 
@@ -88,6 +98,39 @@ final readonly class KitResolvers
             Arguments::string($input, 'group') ?? '',
             self::line(Arguments::input($input, 'line')),
         )));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    public function setPhotos(array $args): array
+    {
+        return $this->payload($this->pipelines->run(SetKitPhotos::class, new KitPhotosChange(
+            Arguments::string($args, 'id') ?? '',
+            Arguments::int($args, 'version') ?? 0,
+            self::photos($args),
+        )));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    public function showOnSite(array $args): array
+    {
+        $input = Arguments::input($args);
+
+        return $this->payload($this->pipelines->run(ShowKitOnSite::class, new KitToShow(
+            Arguments::string($input, 'kitId') ?? '',
+            Arguments::string($input, 'slug'),
+        )));
+    }
+
+    /** @return array<string, mixed> */
+    public function takeOffSite(string $id): array
+    {
+        return $this->payload($this->pipelines->run(TakeKitOffSite::class, new KitToHide($id)));
     }
 
     /** @return array<string, mixed> */
@@ -147,6 +190,27 @@ final readonly class KitResolvers
                 'item' => $b->item === null ? null : $this->shapes->item($b->item),
                 'sums' => array_map(self::sum(...), $b->sums),
             ], $view->bags),
+            'photos' => array_map(static fn (KitPhoto $p): array => [
+                'fileId' => $p->file->fileId,
+                'path' => $p->file->path,
+                'name' => $p->file->name,
+                'mediaType' => $p->file->mediaType,
+                'size' => $p->file->size,
+                'title' => $p->title,
+                'width' => $p->width,
+                'height' => $p->height,
+                'outlines' => array_map(
+                    static fn (KitOutline $o): array => ['bag' => $o->bag, 'path' => $o->path],
+                    $p->outlines,
+                ),
+            ], $content->photos),
+            'site' => $view->site === null ? null : [
+                'url' => $this->site->kitAt($view->site->slug),
+                'slug' => $view->site->slug,
+                'publishedAt' => Shapes::time($view->site->publishedAt),
+                'isShown' => $view->site->isShown,
+            ],
+            'siteSlug' => $view->siteSlug,
             'createdAt' => Shapes::time($kit->createdAt),
             'updatedAt' => Shapes::time($kit->updatedAt),
         ];
@@ -209,7 +273,31 @@ final readonly class KitResolvers
                 Arguments::string($g, 'name') ?? '',
                 array_map(self::line(...), Arguments::inputs($g, 'lines')),
             ), Arguments::inputs($input, 'groups')),
+            // left out, they stay as they are
+            is_array($input['photos'] ?? null) ? self::photos($input) : null,
         );
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return list<KitPhotoInput>
+     */
+    private static function photos(array $input): array
+    {
+        return array_map(static fn (array $p): KitPhotoInput => new KitPhotoInput(
+            Arguments::string($p, 'fileId'),
+            Arguments::string($p, 'path'),
+            Arguments::string($p, 'name'),
+            Arguments::string($p, 'mediaType'),
+            Arguments::int($p, 'size'),
+            Arguments::string($p, 'title'),
+            Arguments::int($p, 'width') ?? 0,
+            Arguments::int($p, 'height') ?? 0,
+            array_map(static fn (array $o): array => [
+                Arguments::string($o, 'bag') ?? '',
+                Arguments::string($o, 'path') ?? '',
+            ], Arguments::inputs($p, 'outlines')),
+        ), Arguments::inputs($input, 'photos'));
     }
 
     /** @param array<string, mixed> $input */

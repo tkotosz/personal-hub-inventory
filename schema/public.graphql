@@ -1,0 +1,151 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.9", import: ["@listSize"])
+
+"Addresses of one picture. WebP."
+type PublicKitPicture {
+  "Its longer side at most 400 pixels."
+  small: String!
+  "Its longer side at most 1600 pixels."
+  large: String!
+  "Of the large one, in pixels."
+  width: Int!
+  height: Int!
+}
+
+"Weighed by the owner, or what the maker says."
+enum PublicKitWeightSource {
+  SCALE
+  MAKER
+}
+
+"What one piece weighs."
+type PublicKitWeight {
+  grams: Int!
+  from: PublicKitWeightSource!
+}
+
+"What things weigh together, in grams, times how many of each. With some not weighed, the real weight is higher."
+type PublicKitSum {
+  "One of the kit's variants; null when it has none."
+  variant: String
+  carriedGrams: Int!
+  "Worn, or fixed to the bike."
+  wornGrams: Int!
+  "How many things have no weight, so are not in the sum."
+  carriedNotWeighed: Int!
+  wornNotWeighed: Int!
+}
+
+type PublicKitFact {
+  "Frame."
+  name: String!
+  "Steel."
+  value: String!
+}
+
+"Another kit on the site."
+type PublicKitName {
+  slug: String!
+  name: String!
+}
+
+"The one thing a kit is about: a bike."
+type PublicKitSubject {
+  name: String!
+  brand: String
+  model: String
+  weight: PublicKitWeight
+  "What the owner thinks of it."
+  about: String
+  "Its official page."
+  officialLink: String
+  "Null while there is none."
+  picture: PublicKitPicture
+  "The kits that take it along."
+  packedIn: [PublicKitName!]! @listSize(assumedSize: 10)
+}
+
+type PublicKitLine {
+  name: String!
+  brand: String
+  model: String
+  "Which part of it this is, when it is packed apart: poles."
+  part: String
+  "What the owner thinks of it."
+  about: String
+  quantity: Int!
+  "Null: not weighed yet."
+  weight: PublicKitWeight
+  "The bag it is in, by name."
+  bag: String
+  "The variant it is for, by name. Null: always."
+  variant: String
+  "Worn, or fixed to the bike: not carried."
+  isWorn: Boolean!
+  "Its official page."
+  officialLink: String
+  "Null while there is none."
+  picture: PublicKitPicture
+  "The kit on the site that is about this: the bike's own."
+  kitSlug: String
+}
+
+"The things of one kind."
+type PublicKitGroup {
+  name: String!
+  "One for each variant, or one when there are none."
+  sums: [PublicKitSum!]! @listSize(assumedSize: 6)
+  lines: [PublicKitLine!]! @listSize(assumedSize: 10)
+}
+
+"What things are packed in. What is in it: the lines with its name."
+type PublicKitBag {
+  name: String!
+  liters: Float
+  "What is in it weighs, without the bag."
+  sums: [PublicKitSum!]! @listSize(assumedSize: 6)
+}
+
+"A photo of it all packed."
+type PublicKitPhoto {
+  "From the left."
+  title: String
+  "What the outlines are measured in: the picture is of the same shape."
+  width: Int!
+  height: Int!
+  picture: PublicKitPicture!
+  outlines: [PublicKitOutline!]! @listSize(assumedSize: 30)
+}
+
+"Where a bag is on a photo."
+type PublicKitOutline {
+  "By name."
+  bag: String!
+  "A closed path as SVG writes one: M376 342C369 342 359 349 354 354Z."
+  path: String!
+}
+
+"A list of what the owner takes along, or of what a bike is made of."
+type PublicKit {
+  "Its name in addresses, such as weekend-by-bike: the last part of /gear/<slug>."
+  slug: String!
+  name: String!
+  text: String
+  "The bike it is about: it weighs what that does, its lines are not added up. Null for a list of what is taken along."
+  describes: PublicKitSubject
+  facts: [PublicKitFact!]! @listSize(assumedSize: 30)
+  "What it changes with (Summer, Winter): a line can be for one of them only."
+  variants: [String!]!
+  "One for each variant, or one when there are none."
+  sums: [PublicKitSum!]! @listSize(assumedSize: 6)
+  "In the owner's order."
+  groups: [PublicKitGroup!]! @listSize(assumedSize: 30)
+  bags: [PublicKitBag!]! @listSize(assumedSize: 30)
+  photos: [PublicKitPhoto!]! @listSize(assumedSize: 2)
+}
+
+type Query {
+  "The kits on the owner's site by name, those about a bike last. Too many to ask each of them for everything."
+  publicKits: [PublicKit!]! @listSize(assumedSize: 20)
+  "Null when nothing is at this address. One it had before leads to it too: its slug is then another."
+  publicKit(slug: String!): PublicKit
+}
