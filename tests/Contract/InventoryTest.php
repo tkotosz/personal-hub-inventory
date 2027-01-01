@@ -97,6 +97,7 @@ final class InventoryTest extends TestCase
         );
 
         $inventory->addItem($item);
+        $inventory->chooseSitePhoto($item);
 
         self::assertEquals($item, $inventory->item(self::A));
         self::assertNull($inventory->item(self::B));

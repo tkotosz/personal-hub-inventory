@@ -35,7 +35,7 @@ final readonly class KeepChoice
             }
         }
         $chosen = $item->withSitePhoto($choice->entryId, $this->clock->now());
-        $this->inventory->saveItem($chosen, 'updated');
+        $this->inventory->chooseSitePhoto($chosen);
 
         return $chosen;
     }

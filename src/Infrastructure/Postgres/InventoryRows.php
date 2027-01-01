@@ -62,7 +62,7 @@ final readonly class InventoryRows
     public const string FILE_COLUMNS = 'id, purchase_id, file_id, file_path, file_name, media_type, size, role, '
         . "to_char(created_at AT TIME ZONE 'UTC', " . self::TEXT . ') AS created_at';
 
-    /** @return array<string, string|int|null> the item's columns' values, by name */
+    /** @return array<string, string|int|null> by name, the item's columns' values that every change of it writes */
     public static function itemRow(Item $item): array
     {
         $facts = $item->facts;
@@ -93,7 +93,6 @@ final readonly class InventoryRows
             'weight_from' => $facts->weight?->from->value,
             'about' => $facts->about,
             'official_link_id' => $item->officialLinkId,
-            'site_photo_id' => $item->sitePhotoId,
             'created_at' => self::time($item->createdAt),
             'updated_at' => self::time($item->updatedAt),
             'deleted_at' => $item->deletedAt === null ? null : self::time($item->deletedAt),

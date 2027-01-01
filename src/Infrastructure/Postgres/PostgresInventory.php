@@ -86,6 +86,23 @@ final readonly class PostgresInventory implements Inventory
         });
     }
 
+    public function chooseSitePhoto(Item $item): void
+    {
+        $this->transaction(function () use ($item): void {
+            $this->copies->hold();
+            $this->execute(
+                'UPDATE items SET site_photo_id = ?, updated_at = ? WHERE id = ?',
+                [$item->sitePhotoId, InventoryRows::time($item->updatedAt), $item->id],
+            );
+            $this->copies->renew($item->id);
+            // as it is now, which may be newer than what was read
+            $kept = $this->item($item->id);
+            if ($kept !== null) {
+                $this->announceItem($kept, 'updated');
+            }
+        });
+    }
+
     public function purchase(string $id): ?Purchase
     {
         if (!self::isId($id)) {
@@ -229,6 +246,10 @@ final readonly class PostgresInventory implements Inventory
         $this->transaction(function () use ($entry, $touched, $at): void {
             $this->copies->hold();
             $this->execute('UPDATE entries SET removed_at = ? WHERE id = ?', [InventoryRows::time($at), $entry->id]);
+            $this->execute(
+                'UPDATE items SET site_photo_id = NULL WHERE id = ? AND site_photo_id = ?',
+                [$entry->itemId, $entry->id],
+            );
             $this->writeItem($touched);
             $this->copies->renew($touched->id);
             $this->announceItem($touched, 'updated');

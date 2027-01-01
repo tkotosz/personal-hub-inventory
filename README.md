@@ -86,7 +86,8 @@ Each kit has a switch, off at first: `showKitOnSite` puts it on the owner's publ
   line's), days, categories, files' names, ids of the hub. The kit's name, text and facts are shown as they are written.
 - **The photo of a thing is chosen:** `chooseSitePhoto` says which of its photos visitors see (`Item.sitePhoto`), none at
   first. A photo that is added never goes out by itself, and when the chosen one is taken off the item, no other takes
-  its place. `Item.picture`, its first photo, is only for the owner.
+  its place. Another change of the item made at the same moment never brings a photo back that was taken away.
+  `Item.picture`, its first photo, is only for the owner.
 - **Private lines** are left out with no word of them: no number. What is gone (sold, broken, ...) or in the trash is
   left out the same way, and so is a group, a bag or a variant that has only such things, and a bag that is such an
   item itself. A bag in words is also left out when a private line has its name; an item of its name that is gone

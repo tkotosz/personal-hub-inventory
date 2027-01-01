@@ -12,7 +12,7 @@ use RuntimeException;
  * Every change is announced in the same transaction: `inventory.item.<event>` and
  * `inventory.purchase.<event>` (thin, the id), and the search document of each item whose words
  * changed (`inventory.searchDocument.updated`, or `.deleted` for a deleted item). It can be down,
- * as a database can: that throws.
+ * as a database can: that throws. An item is kept whole, but for the photo visitors see of it: `chooseSitePhoto()`.
  */
 interface Inventory
 {
@@ -54,6 +54,15 @@ interface Inventory
      * @throws RuntimeException
      */
     public function saveItem(Item $item, string $event): void;
+
+    /**
+     * Keeps which photo of an item visitors of the owner's site see (`Item::$sitePhotoId`), and nothing else of it,
+     * announced as `updated`. No other change writes it: one that read the item earlier would bring back a photo the
+     * owner took away since.
+     *
+     * @throws RuntimeException
+     */
+    public function chooseSitePhoto(Item $item): void;
 
     /**
      * A purchase by id; null when there is none.
@@ -148,7 +157,8 @@ interface Inventory
     public function addEntry(Entry $entry, Item $touched): void;
 
     /**
-     * Takes an entry out of its item's timeline, with its item touched.
+     * Takes an entry out of its item's timeline, with its item touched. When it is the photo visitors see, they see
+     * none.
      *
      * @throws RuntimeException
      */
