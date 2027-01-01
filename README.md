@@ -88,8 +88,9 @@ Each kit has a switch, off at first: `showKitOnSite` puts it on the owner's publ
   first. A photo that is added never goes out by itself, and when the chosen one is taken off the item, no other takes
   its place. `Item.picture`, its first photo, is only for the owner.
 - **Private lines** are left out with no word of them: no number. What is gone (sold, broken, ...) or in the trash is
-  left out the same way, and so is a group, a bag or a variant that has only such things, and a bag that is such a line
-  itself (the same item, or the same name).
+  left out the same way, and so is a group, a bag or a variant that has only such things, and a bag that is such an
+  item itself. A bag in words is also left out when a private line has its name; an item of its name that is gone
+  changes nothing, as the bag may be another one.
 - **Each line is private for itself.** The same thing in another line or kit is shown. `privateElsewhere` of a kit names
   the items visitors can see in it though a line somewhere says they are private, so that the owner can be warned;
   nothing is refused. Things in words are not compared.

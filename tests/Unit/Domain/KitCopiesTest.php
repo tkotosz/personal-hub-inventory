@@ -189,6 +189,18 @@ final class KitCopiesTest extends TestCase
         }
     }
 
+    public function testABagInWordsKeepsItsNameWhenAnItemOfThatNameIsGone(): void
+    {
+        $sold = InventedKits::item('3', 'Roll')
+            ->gone(ItemStatus::Sold, InventedKits::day('2026-12-01'), null, InventedKits::at());
+        self::assertInstanceOf(Item::class, $sold);
+        $kit = InventedKits::kit('c', 'Mine', [
+            new KitGroup('All', [new KitLine(null, 'Spoon', bag: 'Roll'), new KitLine($sold->id)]),
+        ], [new KitBag('Roll')]);
+
+        self::assertSame(['Roll', 1], self::bagIn($kit, [$sold->id => $sold]));
+    }
+
     public function testOnlyThePhotoThatWasChosenIsAPicture(): void
     {
         $tent = InventedKits::item('1', 'Tent');

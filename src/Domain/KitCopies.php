@@ -279,7 +279,8 @@ final readonly class KitCopies
     }
 
     /**
-     * Whether a private line is the bag itself: the same item, or a thing of the same name.
+     * Whether a private line is the bag itself: the same item, or a thing of the same name. A line of something gone
+     * does not count by its name: the bag may be another one, and nobody said it is private.
      *
      * @param list<KitLine> $lines
      */
