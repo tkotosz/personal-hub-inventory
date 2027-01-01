@@ -145,6 +145,7 @@ extension is missing: harmless here):
 - **What the owner takes away is gone within that change.** A store that writes a kit, an item or an entry calls
   `SiteCopies::hold()` first in its transaction and `renew()` at its end; a new way to change one needs both, and a case
   in `tests/Contract/SiteKitsTest.php`.
+- A change of `KitCopies` reaches the kits on the site when the worker starts (`RenewSiteKits`).
 - `PostgresPublicKits` reads only `site_kits`, `site_kit_slugs` and `site_kit_pictures`.
 - The picture endpoint (`src/Presentation/Http/Site/`) is routed from outside by its exact path; every other path is for
   the hub's network only.

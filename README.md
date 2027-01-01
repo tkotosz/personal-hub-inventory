@@ -45,14 +45,15 @@ stays: a purchase with its items, and the order is closed. Orders can be added b
   id), `inventory.orderMail.settled` (a mail its order holds, by its id in the mailbox: a rule can
   archive it; not while the order needs a look), `inventory.notification.requested` (contract/notifications.md), `inventory.searchDocument.*`
   and `inventory.searchReindex.completed` (contract/search.md); it consumes
-  `search.reindex.requested`.
+  `search.reindex.requested`, and `files.file.updated`, `.deleted`, `.restored` and `.purged` (contract/files.md): a
+  picture of the owner's site goes with the file it was made of.
 - **The worker** sends the outbox and handles events, sends the reminders due every minute
   (a warranty 30 and 7 days before it runs out, a return window 2 days before and on its last day,
   at 09:00), has the waiting mails about orders read (at most 10 a minute) and tells what is due of
   the orders (ready to pick up, the day before it goes back, delivered, late, canceled:
   `OrderAlerts`), tells once when the mails cannot be read (at once without credit or a key that
   works, else after 3 hours: `ReadingStop`), makes the missing pictures of the owner's site (at most 20 a
-  minute), and purges items deleted more than 30 days ago once a day.
+  minute), and at its start and once a day makes the site's copies anew and purges items deleted more than 30 days ago.
 - **Files** are not kept here: the admin app (or Claude, through files' tools) puts them in the
   files service, at `inventory/<item id>/<name>`, `inventory/purchases/<purchase id>/<name>` or
   `inventory/kits/<kit id>/<name>`, or leaves one where it is (the inbox); the service records it with
@@ -82,11 +83,12 @@ Each kit has a switch, off at first: `showKitOnSite` puts it on the owner's publ
   first photo; the kit's photos with the outlines of its bags.
 - **Never in it:** prices, shops, order and serial numbers, where a thing is, its details, its warranty, notes (also a
   line's), days, categories, files' names, ids of the hub. The kit's name, text and facts are shown as they are written.
-- **Private lines** are left out with no word of them: no number, no group and no bag that has only such things.
-  What is gone (sold, broken, ...) or in the trash is left out the same way.
+- **Private lines** are left out with no word of them: no number. What is gone (sold, broken, ...) or in the trash is
+  left out the same way, and so is a group, a bag or a variant that has only such things.
 - **The copy follows at once:** it is made anew in the same transaction as every change of a kit, an item or an item's
   links and photos (`SiteCopies`). All copies are made together, as they name each other: a bike's kit says which kits
-  take the bike along, and a line with the bike leads to the bike's kit.
+  take the bike along, and a line with the bike leads to the bike's kit. The worker makes them anew at its start and once
+  a day too: a version before this one changes kits without them, and the next one may have other fields.
 - **A kit with nothing left to show** (only private things, or its bike was sold) is not there for visitors until there
   is something again. `site.isShown` says so.
 - **Addresses** are made from the name, or given. One a kit had before leads to it (`publicKit` answers with the slug it
@@ -94,11 +96,14 @@ Each kit has a switch, off at first: `showKitOnSite` puts it on the owner's publ
 - **Pictures** are WebP of at most 400 and 1600 pixels, without what a camera writes into a photo. The worker makes
   them, usually within a minute, and keeps them in the database. Until then a thing has no picture, and a kit's photo is
   left out. Their names are 32 hexadecimal characters nobody can guess, others each time a kit is put on the site. A
-  file that cannot be read is tried again after a day; the worker's log names it.
+  file that cannot be read is tried again after a day; the worker's log names it. When a file is replaced or deleted in
+  the files service, its picture is gone as soon as the worker has the event, and made again from what is there now. A
+  file replaced while a version before this one ran was missed: take the kit off the site and put it on again.
 - **The public API and the pictures** read only the tables `site_kits`, `site_kit_slugs` and `site_kit_pictures`.
 - **Costs at the gateway:** a whole kit is 1,434 of the 5,000 a query may cost (`PublicGraphQLTest`).
 
-What personal-hub has to give it: the label `personal-hub.subgraph.public: http://inventory:8080/graphql/public`,
+What personal-hub has to give it: the label `personal-hub.subgraph.public: http://inventory:8080/graphql/public`, the
+four `files.file.*` events above in the label `personal-hub.events.consumes`,
 `SITE_BASE_URL` for the server and the worker, and on the site's address a route for the pictures only, with a rate
 limit: exactly ``^/gear/[0-9a-f]{32}/(small|large)$``, as `/gear/<slug>` is a page of the site.
 
