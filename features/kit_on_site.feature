@@ -11,8 +11,10 @@ Feature: Kits on the owner's site
     - The copy follows every change of the kit and its items at once.
     - An address is a kit's for good: the one it had before leads to it, and no other kit gets it.
     - A kit with nothing left that visitors may see is not shown until there is something again.
-    - Pictures are made small from the photos in the hub's files, soon after. One whose photo is replaced or deleted
-      there is gone, and made again if it can be.
+    - Of a thing they see the photo the owner chose for them, and no other (site_photo.feature).
+    - Pictures are made small from the photos in the hub's files, soon after. One whose photo is replaced, moved or
+      deleted there is gone, and made again if it can be.
+    - A line is private for itself: the same thing in another line or kit is still shown. The owner is told of it.
 
   Background:
     Given today is "2026-12-14 09:00"
@@ -35,6 +37,34 @@ Feature: Kits on the owner's site
     And visitors read at "weekend-by-bike" the things "Sleeping: Tent; Kitchen: Stove, Cup"
     And visitors read at "weekend-by-bike" that it weighs "1315 g carried, 0 g worn, 1 + 0 not weighed"
     And "inventory.kit.updated" was announced for the kit "Weekend by bike"
+
+  Scenario: A thing that is private in another line or kit is shown, and the owner is told
+    Given the owner saved the kit "Two nights" with:
+      | group    | item  | part  | private |
+      | Sleeping | Tent  | poles |         |
+      | Sleeping | Tent  | pegs  | yes     |
+      | Kitchen  | Stove |       | yes     |
+    And the owner put the kit "Two nights" on the site
+    And the owner put the kit "Weekend by bike" on the site
+    Then visitors read at "two-nights" the things "Sleeping: Tent"
+    And visitors read at "weekend-by-bike" the things "Sleeping: Tent; Kitchen: Stove, Cup"
+    And visitors can see in the kit "Two nights" what is private elsewhere: "Tent"
+    And visitors can see in the kit "Weekend by bike" what is private elsewhere: "Tent, Stove"
+    When the owner marks "Stove" as "SOLD"
+    Then visitors can see in the kit "Weekend by bike" what is private elsewhere: "Tent"
+    When the owner deletes the kit "Two nights"
+    Then visitors can see in the kit "Weekend by bike" what is private elsewhere: ""
+
+  Scenario: The bike of a kit can be private elsewhere too
+    Given the owner has the item "Gravel bike"
+    And the owner saves the kit "A gravel bike" of the item "Gravel bike" with:
+      | group  | name  |
+      | Wheels | Tires |
+    And the owner saved the kit "Day out" with:
+      | group | item        | private |
+      | Bike  | Gravel bike | yes     |
+    Then visitors can see in the kit "A gravel bike" what is private elsewhere: "Gravel bike"
+    And visitors can see in the kit "Day out" what is private elsewhere: ""
 
   Scenario: What they read follows every change
     Given the owner put the kit "Weekend by bike" on the site

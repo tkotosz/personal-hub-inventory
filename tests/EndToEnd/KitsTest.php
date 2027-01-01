@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\EndToEnd;
 
+use App\Tests\Support\Found;
 use App\Tests\TestContainer;
 use PHPUnit\Framework\TestCase;
 use Turnout\Kernel;
@@ -82,6 +83,30 @@ final class KitsTest extends TestCase
             ['data' => ['inventoryKits' => [['name' => 'Weekend']], 'inventoryKit' => null]],
             self::ask($kernel, '{ inventoryKits { name } inventoryKit(id: "none") { name } }'),
         );
+    }
+
+    public function testWhatVisitorsSeeOfAnItem(): void
+    {
+        $kernel = TestContainer::kernel();
+        $ask = static fn (string $query): mixed => Found::at(self::ask($kernel, $query), 'data');
+        $made = $ask('mutation { createItem(input: { name: "Tent" }) { item { id } } }');
+        $tent = Found::text($made, 'createItem', 'item', 'id');
+        $photo = Found::text($ask("mutation { addItemFile(input: { itemId: \"$tent\", fileId: \"f1\", role: PHOTO, "
+            . 'path: "inventory/a.jpg", name: "a.jpg" }) { entry { id } } }'), 'addItemFile', 'entry', 'id');
+        foreach (['false', 'true'] as $isPrivate) {
+            $ask("mutation { saveKit(input: { name: \"Private $isPrivate\", groups: [{ name: \"All\", "
+                . "lines: [{ itemId: \"$tent\", isPrivate: $isPrivate }] }] }) { kit { id } } }");
+        }
+
+        self::assertSame(
+            ['chooseSitePhoto' => ['item' => ['sitePhoto' => ['file' => ['name' => 'a.jpg']]], 'userErrors' => []]],
+            $ask("mutation { chooseSitePhoto(itemId: \"$tent\", entryId: \"$photo\") "
+                . '{ item { sitePhoto { file { name } } } userErrors { code } } }'),
+        );
+        self::assertSame(['inventoryKits' => [
+            ['name' => 'Private false', 'privateElsewhere' => [['name' => 'Tent', 'sitePhoto' => ['id' => $photo]]]],
+            ['name' => 'Private true', 'privateElsewhere' => []],
+        ]], $ask('{ inventoryKits { name privateElsewhere { name sitePhoto { id } } } }'));
     }
 
     private static function ask(Kernel $kernel, string $query): mixed

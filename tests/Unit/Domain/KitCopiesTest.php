@@ -165,6 +165,76 @@ final class KitCopiesTest extends TestCase
         }
     }
 
+    public function testABagInWordsIsNotNamedWhenALineOfItsNameIsPrivate(): void
+    {
+        $box = InventedKits::item('3', 'Pill box');
+        $path = 'M1 1L9 9Z';
+        foreach (
+            [
+                'in other letters' => new KitLine(null, 'PÍLL  box', isPrivate: true),
+                'an item' => new KitLine($box->id, isPrivate: true),
+            ] as $case => $private
+        ) {
+            $kit = InventedKits::kit('c', 'Mine', [
+                new KitGroup('All', [new KitLine(null, 'Plaster', bag: 'Pill box'), $private]),
+            ], [new KitBag('Pill box'), new KitBag('Roll')], [
+                InventedKits::photo('f1', ['Pill box' => $path, 'Roll' => $path]),
+            ]);
+            $content = new KitCopies([], [$box->id => $box], [])->of($kit, [], 'key')->content ?? [];
+
+            self::assertStringNotContainsStringIgnoringCase('pill', json_encode($content), $case);
+            self::assertSame(['Plaster'], Found::texts(Found::at($content, 'groups', 0, 'lines'), 'name'), $case);
+            self::assertSame(['Roll'], Found::texts(Found::at($content, 'bags'), 'name'), $case);
+            self::assertSame(['Roll'], Found::texts(Found::at($content, 'photos', 0, 'outlines'), 'bag'), $case);
+        }
+    }
+
+    public function testOnlyThePhotoThatWasChosenIsAPicture(): void
+    {
+        $tent = InventedKits::item('1', 'Tent');
+        $kit = InventedKits::kit('c', 'Mine', [new KitGroup('All', [new KitLine($tent->id)])]);
+        foreach ([[null, []], ['e3', ['f1']], ['e4', ['f2']], ['e1', []], ['e9', []]] as [$chosen, $files]) {
+            $item = $tent->withSitePhoto($chosen === null ? null : InventedKits::id($chosen), InventedKits::at());
+            $copy = new KitCopies([], [$tent->id => $item], self::entries())->of($kit, [], 'key');
+
+            self::assertSame($files, array_values($copy->pictures ?? []), $chosen ?? 'none');
+        }
+    }
+
+    public function testAnOfficialPageWithAPasswordFromBeforeIsNotGiven(): void
+    {
+        $tent = InventedKits::item('1', 'Tent')->withOfficialLink(InventedKits::id('e1'));
+        $kit = InventedKits::kit('c', 'Mine', [new KitGroup('All', [new KitLine($tent->id)])]);
+        $entries = [$tent->id => [InventedKits::link('e1', $tent->id, 'https://anna:secret@tents.example/one')]];
+
+        $content = new KitCopies([], [$tent->id => $tent], $entries)->of($kit, [], 'key')->content ?? [];
+
+        self::assertNull(Found::at($content, 'groups', 0, 'lines', 0, 'officialLink'));
+    }
+
+    public function testTheItemsShownAreThoseVisitorsCanReadOf(): void
+    {
+        $items = [];
+        foreach (['1' => 'Tent', '2' => 'Bike', '3' => 'Roll', '4' => 'Pouch', '5' => 'Lock'] as $id => $name) {
+            $item = InventedKits::item((string) $id, $name);
+            $items[$item->id] = $item;
+        }
+        [$tent, $bike, $roll, $pouch, $lock] = array_keys($items);
+        $kit = InventedKits::kit('c', 'Mine', [new KitGroup('All', [
+            new KitLine($tent, part: 'poles'),
+            new KitLine($tent, part: 'pegs', isPrivate: true),
+            new KitLine($lock, isPrivate: true),
+            new KitLine($pouch, isPrivate: true),
+            new KitLine(null, 'Cup'),
+        ])], [new KitBag('Roll', null, $roll), new KitBag('Pouch', null, $pouch)], describes: $bike);
+
+        self::assertSame([$bike, $roll, $tent], new KitCopies([], $items, [])->itemsShown($kit));
+        unset($items[$roll]);
+        self::assertSame([$bike, $tent], new KitCopies([], $items, [])->itemsShown($kit));
+        unset($items[$bike]);
+        self::assertSame([], new KitCopies([], $items, [])->itemsShown($kit), 'nothing of it is shown');
+    }
+
     public function testPicturesHaveOtherNamesWithAnotherKey(): void
     {
         $kit = self::kits()[0];

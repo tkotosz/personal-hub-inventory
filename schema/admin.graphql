@@ -197,6 +197,8 @@ type InventoryKit @key(fields: "id") {
   site: InventoryKitSite
   "What its address on the site would be called: the one it has or had, else one made from its name."
   siteSlug: String!
+  "Things visitors can see in it, though another line or kit says they are only for the owner."
+  privateElsewhere: [Item!]!
   createdAt: DateTime!
   updatedAt: DateTime!
 }

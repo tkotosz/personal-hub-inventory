@@ -211,6 +211,7 @@ final readonly class KitResolvers
                 'isShown' => $view->site->isShown,
             ],
             'siteSlug' => $view->siteSlug,
+            'privateElsewhere' => array_map($this->shapes->item(...), $view->privateElsewhere),
             'createdAt' => Shapes::time($kit->createdAt),
             'updatedAt' => Shapes::time($kit->updatedAt),
         ];
