@@ -34,4 +34,14 @@ final readonly class WebAddress
             ? new InvalidInput($code, $path, 'A link is an http or https address, at most 2000 characters.')
             : $url;
     }
+
+    /** Whether it has a user name or a password in it (`https://anna:secret@example.org`), which nobody else may read. */
+    public static function hasLogin(string $url): bool
+    {
+        try {
+            return parse_url($url, PHP_URL_USER) !== null || parse_url($url, PHP_URL_PASS) !== null;
+        } catch (UrlException) {
+            return false;
+        }
+    }
 }

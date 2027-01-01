@@ -204,10 +204,13 @@ final readonly class KitCopies
 
     private function officialLink(Item $item): ?string
     {
-        return array_find(
+        $url = array_find(
             $this->entries[$item->id] ?? [],
             static fn (Entry $entry): bool => $entry->id === $item->officialLinkId,
         )?->url;
+
+        // one kept from before such an address was refused
+        return $url === null || WebAddress::hasLogin($url) ? null : $url;
     }
 
     /** The file of its first photo. */
