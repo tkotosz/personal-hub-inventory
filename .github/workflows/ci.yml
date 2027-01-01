@@ -44,6 +44,10 @@ jobs:
           tools: composer:v2
           extensions: amqp, opentelemetry, pdo_pgsql, pdo_sqlite
 
+      # the tool the service's image has for pictures (Dockerfile)
+      - name: Install vips
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libvips-tools
+
       - name: Validate composer.json
         run: composer validate --strict
 
