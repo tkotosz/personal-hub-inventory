@@ -29,8 +29,10 @@ use App\Domain\WaitingMail;
 use App\Infrastructure\InMemory\InMemoryInventory;
 use App\Infrastructure\InMemory\InMemoryOrders;
 use App\Infrastructure\Postgres\Connection;
+use App\Infrastructure\Postgres\Database;
 use App\Infrastructure\Postgres\PostgresInventory;
 use App\Infrastructure\Postgres\PostgresOrders;
+use App\Infrastructure\Postgres\SiteCopies;
 use Closure;
 use DateTimeZone;
 use LogicException;
@@ -323,7 +325,12 @@ final class OrdersTest extends TestCase
         new Migrations($pdo, dirname(__DIR__, 2) . '/migrations')->run();
         self::$pdo = $pdo;
         $events = new EventRecorder(new PdoOutbox($pdo), 'inventory');
-        $inventory = new PostgresInventory($pdo, $events, new DateTimeZone('Europe/Budapest'));
+        $inventory = new PostgresInventory(
+            $pdo,
+            $events,
+            new DateTimeZone('Europe/Budapest'),
+            new SiteCopies(new Database($pdo)),
+        );
 
         return [new PostgresOrders($pdo, $events, $inventory), $inventory, static function () use ($pdo): array {
             $rows = $pdo->query(

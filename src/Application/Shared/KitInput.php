@@ -12,6 +12,7 @@ final readonly class KitInput
      * @param list<string> $variants
      * @param list<KitBagInput> $bags
      * @param list<KitGroupInput> $groups
+     * @param ?list<KitPhotoInput> $photos null: they stay as they are
      */
     public function __construct(
         public string $name,
@@ -21,6 +22,7 @@ final readonly class KitInput
         public array $variants = [],
         public array $bags = [],
         public array $groups = [],
+        public ?array $photos = null,
     ) {
     }
 }

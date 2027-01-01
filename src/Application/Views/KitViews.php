@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Views;
 
+use App\Application\Shared\SlugFor;
 use App\Domain\Item;
 use App\Domain\Kit;
 use App\Domain\KitBag;
@@ -11,6 +12,8 @@ use App\Domain\KitGroup;
 use App\Domain\KitLine;
 use App\Domain\Kits;
 use App\Domain\KitSum;
+use App\Domain\SiteKits;
+use App\Domain\SitePage;
 use RuntimeException;
 
 /**
@@ -19,8 +22,12 @@ use RuntimeException;
  */
 final readonly class KitViews
 {
-    public function __construct(private Kits $kits, private InventoryViews $inventory)
-    {
+    public function __construct(
+        private Kits $kits,
+        private InventoryViews $inventory,
+        private SiteKits $site,
+        private SlugFor $slugs,
+    ) {
     }
 
     /** @throws RuntimeException */
@@ -55,15 +62,26 @@ final readonly class KitViews
         $views = $this->inventory->itemsByIds(array_values(array_unique($ids)));
         $items = array_map(static fn (ItemView $v): Item => $v->item, $views);
 
-        return array_map(static fn (Kit $kit): KitView => self::view($kit, $views, $items), $kits);
+        $pages = $kits === [] ? [] : $this->site->pages();
+
+        return array_map(
+            fn (Kit $kit): KitView
+                => self::view($kit, $views, $items, $pages[$kit->id] ?? null, $this->slugs->kit($kit)),
+            $kits,
+        );
     }
 
     /**
      * @param array<string, ItemView> $views
      * @param array<string, Item> $items
      */
-    private static function view(Kit $kit, array $views, array $items): KitView
-    {
+    private static function view(
+        Kit $kit,
+        array $views,
+        array $items,
+        ?SitePage $site,
+        string $siteSlug,
+    ): KitView {
         $content = $kit->content;
         $variants = $content->variants;
         $isThere = static fn (KitLine $l): bool => $l->itemId === null || isset($items[$l->itemId]);
@@ -94,6 +112,8 @@ final readonly class KitViews
                     $variants,
                 ),
             ), $content->bags),
+            $site,
+            $siteSlug,
         );
     }
 }
