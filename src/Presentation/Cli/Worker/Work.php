@@ -11,6 +11,8 @@ use App\Application\PurgeItems\Data\PurgeRound;
 use App\Application\PurgeItems\PurgeItems;
 use App\Application\ReadOrderMails\Data\ReadingRound;
 use App\Application\ReadOrderMails\ReadOrderMails;
+use App\Application\RenewSiteKits\Data\RenewRound;
+use App\Application\RenewSiteKits\RenewSiteKits;
 use App\Application\SendOrderAlerts\Data\AlertRound;
 use App\Application\SendOrderAlerts\SendOrderAlerts;
 use App\Application\SendReminders\Data\ReminderRound;
@@ -37,10 +39,11 @@ use Turnout\Pipelines;
 /**
  * The worker's rounds, until asked to stop: once a minute the reminders due sent (into the
  * outbox), the mails about orders read and what is due to be told of the orders sent, the missing
- * pictures of the owner's site made, once a day the items deleted more than 30 days ago purged; then
- * the outbox sent to the broker, and the events waiting on the service's queue handled. A round that
- * fails is logged and the next one tries again (a broker restarting, a database busy). After each
- * round it reports, so a stop (Ctrl+C, SIGTERM from `docker stop`) ends it between rounds.
+ * pictures of the owner's site made, once a day (and at the start) the site's copies made anew and the
+ * items deleted more than 30 days ago purged; then the outbox sent to the broker, and the events
+ * waiting on the service's queue handled. A round that fails is logged and the next one tries
+ * again (a broker restarting, a database busy). After each round it reports, so a stop (Ctrl+C,
+ * SIGTERM from `docker stop`) ends it between rounds.
  */
 final readonly class Work
 {
@@ -95,10 +98,18 @@ final readonly class Work
 
     /**
      * The scheduled jobs: every minute the reminders, the orders and the pictures, once a day (and at the start) the
-     * purge.
+     * site's copies and the purge. The copies first: what should not be in them is read until then.
      */
     private function scheduled(bool $newDay): void
     {
+        if ($newDay) {
+            $renewed = $this->pipelines->run(RenewSiteKits::class, new RenewRound());
+            if ($renewed instanceof BrokenPipe) {
+                $this->logger->error('Making the copies for the site anew failed: {message}', [
+                    'message' => $renewed->exception->getMessage(),
+                ]);
+            }
+        }
         $sent = $this->pipelines->run(SendReminders::class, new ReminderRound());
         if ($sent instanceof BrokenPipe) {
             $this->logger->error('Sending reminders failed: {message}', ['message' => $sent->exception->getMessage()]);

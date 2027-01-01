@@ -85,6 +85,11 @@ final class InMemorySiteKits implements SiteKits, SitePictures, PublicKits
         $this->inventory->announced[] = "inventory.kit.updated $kitId";
     }
 
+    public function renew(): void
+    {
+        // a copy is made each time it is read
+    }
+
     public function all(): array
     {
         $copies = $this->copies();
@@ -133,6 +138,13 @@ final class InMemorySiteKits implements SiteKits, SitePictures, PublicKits
     public function giveUp(string $name, DateTimeImmutable $now): void
     {
         $this->tried[$name] = $now;
+    }
+
+    public function forget(string $fileId): void
+    {
+        foreach (array_keys($this->files(), $fileId, true) as $name) {
+            unset($this->made[$name], $this->tried[$name]);
+        }
     }
 
     private function public(string $kitId, KitCopy $copy): PublicKit

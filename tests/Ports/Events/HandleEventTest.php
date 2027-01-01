@@ -7,7 +7,11 @@ namespace App\Tests\Ports\Events;
 use App\Application\AnswerReindex\AnswerReindex;
 use App\Application\AnswerReindex\Data\ReindexAsked;
 use App\Application\AnswerReindex\Data\Reindexed;
+use App\Application\ForgetSitePictures\Data\FileChanged;
+use App\Application\ForgetSitePictures\Data\PicturesForgotten;
+use App\Application\ForgetSitePictures\ForgetSitePictures;
 use App\Presentation\Events\HandleEvent;
+use App\Presentation\Events\Subscriptions;
 use App\Tests\TestContainer;
 use CloudEvents\V1\CloudEvent;
 use PDO;
@@ -21,7 +25,7 @@ use Turnout\Pipelines;
 use Turnout\Testing\StandIn;
 
 /**
- * A port test of the way in for events: search's reindex request made into the use case's command,
+ * A port test of the way in for events: search's reindex request and a file's change made into the use case's command,
  * handled once (a repeat skipped), and a use case that broke thrown, so the message stays on the
  * queue.
  */
@@ -72,6 +76,26 @@ final class HandleEventTest extends TestCase
         self::assertEquals([new ReindexAsked('r2', null)], $received);
     }
 
+    public function testAFileThatIsAnotherOneNow(): void
+    {
+        $received = [];
+        $handle = self::handler(Pipeline::for(FileChanged::class)->pipe(
+            static function (FileChanged $file) use (&$received): PicturesForgotten {
+                $received[] = $file->fileId;
+
+                return new PicturesForgotten();
+            },
+        ), ForgetSitePictures::class);
+
+        foreach (['updated', 'deleted', 'restored', 'purged'] as $change) {
+            self::assertContains("files.file.$change", Subscriptions::PATTERNS);
+            $data = ['id' => "f $change", 'path' => 'inventory/kits/k1/left.jpg'];
+            $handle(new CloudEvent("e $change", 'files', "files.file.$change", $data));
+        }
+
+        self::assertSame(['f updated', 'f deleted', 'f restored', 'f purged'], $received);
+    }
+
     public function testAUseCaseThatBrokeThrows(): void
     {
         $broke = new BrokenPipe(new RuntimeException('database down'), 'ResendDocuments');
@@ -85,8 +109,12 @@ final class HandleEventTest extends TestCase
         }
     }
 
-    /** @param StandIn|Pipeline<ReindexAsked, Reindexed, BrokenPipe> $answer */
-    private static function handler(StandIn|Pipeline $answer): HandleEvent
+    /**
+     * @param StandIn|Pipeline<ReindexAsked, Reindexed, BrokenPipe>
+     *     |Pipeline<FileChanged, PicturesForgotten, BrokenPipe> $answer
+     * @param class-string $useCase
+     */
+    private static function handler(StandIn|Pipeline $answer, string $useCase = AnswerReindex::class): HandleEvent
     {
         $pdo = new PDO('sqlite::memory:', options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $pdo->exec(
@@ -96,7 +124,7 @@ final class HandleEventTest extends TestCase
 
         return TestContainer::create([
             Pipelines::class => static fn (Container $c): Pipelines => new Pipelines($c)
-                ->with([AnswerReindex::class => $answer]),
+                ->with([$useCase => $answer]),
             Deduplication::class => new Deduplication($pdo),
         ])->get(HandleEvent::class);
     }

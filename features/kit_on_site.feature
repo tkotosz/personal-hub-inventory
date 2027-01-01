@@ -11,7 +11,8 @@ Feature: Kits on the owner's site
     - The copy follows every change of the kit and its items at once.
     - An address is a kit's for good: the one it had before leads to it, and no other kit gets it.
     - A kit with nothing left that visitors may see is not shown until there is something again.
-    - Pictures are made small from the photos in the hub's files, soon after.
+    - Pictures are made small from the photos in the hub's files, soon after. One whose photo is replaced or deleted
+      there is gone, and made again if it can be.
 
   Background:
     Given today is "2026-12-14 09:00"
@@ -123,6 +124,17 @@ Feature: Kits on the owner's site
     And there are 1 photos at "weekend-by-bike"
     When the owner takes the kit "Weekend by bike" off the site
     Then that picture is gone
+
+  Scenario: A photo that is replaced
+    Given the owner adds the file "inventory/tent.jpg" as "PHOTO" to "Tent"
+    And the owner put the kit "Weekend by bike" on the site
+    And the missing pictures are made
+    And the picture of "Tent" at "weekend-by-bike" is made of "tent.jpg"
+    When the file of "Tent" is replaced by "blurred.jpg"
+    Then that picture is gone
+    And "Tent" has no picture at "weekend-by-bike"
+    When the missing pictures are made
+    Then the picture of "Tent" at "weekend-by-bike" is made of "blurred.jpg"
 
   Scenario: A file nothing can be made of is tried again a day later
     Given the owner adds the file "inventory/tent.jpg" as "PHOTO" to "Tent"

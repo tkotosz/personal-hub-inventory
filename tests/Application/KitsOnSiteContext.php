@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Application;
 
+use App\Application\ForgetSitePictures\Data\FileChanged;
+use App\Application\ForgetSitePictures\Data\PicturesForgotten;
+use App\Application\ForgetSitePictures\ForgetSitePictures;
 use App\Application\ListPublicKits\Data\PublicKitList;
 use App\Application\ListPublicKits\Data\PublicKitsQuery;
 use App\Application\ListPublicKits\ListPublicKits;
@@ -89,6 +92,17 @@ final class KitsOnSiteContext implements Context
     public function cannotBeRead(string $item): void
     {
         $this->files->files[$this->photoOf($item)] = 'no picture';
+    }
+
+    #[When('the file of :item is replaced by :name')]
+    public function isReplaced(string $item, string $name): void
+    {
+        $fileId = $this->photoOf($item);
+        $this->files->files[$fileId] = $name;
+        Assert::isInstanceOf(
+            $this->pipelines->run(ForgetSitePictures::class, new FileChanged($fileId)),
+            PicturesForgotten::class,
+        );
     }
 
     #[When('the missing pictures are made')]

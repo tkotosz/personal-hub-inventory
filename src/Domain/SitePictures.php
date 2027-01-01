@@ -7,7 +7,7 @@ namespace App\Domain;
 use DateTimeImmutable;
 use RuntimeException;
 
-/** The pictures of the kits on the owner's site: each is made once, after the copy it is in. It can be down: that throws. */
+/** The pictures of the kits on the owner's site: each is made once for a file, after the copy it is in. Can be down: throws. */
 interface SitePictures
 {
     /**
@@ -31,4 +31,11 @@ interface SitePictures
      * @throws RuntimeException
      */
     public function giveUp(string $name, DateTimeImmutable $now): void;
+
+    /**
+     * Its file is another one now, or gone: what was made of it is gone at once, and waits to be made again.
+     *
+     * @throws RuntimeException
+     */
+    public function forget(string $fileId): void;
 }

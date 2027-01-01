@@ -273,6 +273,45 @@ final class SiteKitsTest extends TestCase
         self::assertNull(self::picture($stores, $names['photo one'], 'small'));
     }
 
+    /** @param Closure(): SiteStores $adapter */
+    #[DataProvider('adapters')]
+    public function testAPictureGoesWithTheFileItWasMadeOf(Closure $adapter): void
+    {
+        $stores = $adapter();
+        $kit = self::weekend($stores, ['left', 'right']);
+        $stores->site->putOn($kit->id, self::slug('weekend'), InventedKits::at());
+        ['left' => $left, 'right' => $right] = self::waiting($stores);
+        $stores->site->keep($left, new MadePicture('small', 'large', 16, 12));
+        $stores->site->keep($right, new MadePicture('small', 'large', 16, 12));
+
+        $stores->site->forget('another');
+        $stores->site->forget('left');
+
+        self::assertNull(self::picture($stores, $left, 'small'));
+        self::assertNull(self::picture($stores, $left, 'large'));
+        self::assertSame('small', self::picture($stores, $right, 'small'));
+        self::assertCount(1, self::photos($stores));
+        self::assertSame(['left' => $left], self::waiting($stores), 'to be made again');
+
+        $stores->site->giveUp($left, InventedKits::at());
+        $stores->site->forget('left');
+        self::assertSame(['left' => $left], self::waiting($stores), 'at once, as it is another file');
+    }
+
+    /** As when another version of the service, which knows no site, ran for a while. */
+    public function testACopyThatWasLeftBehindIsMadeAnew(): void
+    {
+        $stores = self::postgres();
+        $kit = self::weekend($stores);
+        $stores->site->putOn($kit->id, self::slug('weekend'), InventedKits::at());
+        self::$pdo?->exec("UPDATE items SET status = 'SOLD' WHERE id = '" . InventedKits::id('1') . "'");
+        self::assertSame(['Tent', 'Stove'], self::things($stores));
+
+        $stores->site->renew();
+
+        self::assertSame(['Stove'], self::things($stores));
+    }
+
     /**
      * A tent and a stove for a weekend, not on the site yet.
      *

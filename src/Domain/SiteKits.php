@@ -50,4 +50,12 @@ interface SiteKits
      * @throws RuntimeException
      */
     public function takeOff(string $kitId): void;
+
+    /**
+     * Makes all copies anew: another version of this service may have changed a kit or an item without them, or made
+     * them with other fields.
+     *
+     * @throws RuntimeException
+     */
+    public function renew(): void;
 }

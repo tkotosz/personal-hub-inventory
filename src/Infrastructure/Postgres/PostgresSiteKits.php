@@ -99,6 +99,14 @@ final readonly class PostgresSiteKits implements SiteKits, SitePictures
         });
     }
 
+    public function renew(): void
+    {
+        $this->database->together(function (): void {
+            $this->copies->hold();
+            $this->copies->renew();
+        });
+    }
+
     public function waiting(int $most, DateTimeImmutable $now): array
     {
         return array_map(
@@ -133,6 +141,15 @@ final readonly class PostgresSiteKits implements SiteKits, SitePictures
         $this->database->change(
             'UPDATE site_kit_pictures SET tried_at = ? WHERE name = ?',
             [InventoryRows::time($now), $name],
+        );
+    }
+
+    public function forget(string $fileId): void
+    {
+        $this->database->change(
+            'UPDATE site_kit_pictures SET small = NULL, large = NULL, width = NULL, height = NULL, tried_at = NULL'
+            . ' WHERE file_id = ?',
+            [$fileId],
         );
     }
 }
