@@ -41,6 +41,7 @@ final readonly class KitCopies
         $content = $kit->content;
         $describes = $content->describesId === null ? null : $this->item($content->describesId);
         $bags = $this->bags($content);
+        $variants = $this->variants($content);
         $lines = $this->lines($content->lines());
         $pictures = [];
         $picture = static function (?string $fileId) use ($key, &$pictures): ?string {
@@ -70,9 +71,9 @@ final readonly class KitCopies
                 static fn (KitFact $f): array => ['name' => $f->name, 'value' => $f->value],
                 $content->facts,
             ),
-            'variants' => $content->variants,
+            'variants' => $variants,
             'sums' => array_map(self::sum(...), $describes === null
-                ? KitSum::each($lines, $this->items, $content->variants)
+                ? KitSum::each($lines, $this->items, $variants)
                 : [KitSum::whole($describes)]),
             'groups' => [],
             'bags' => array_map(fn (KitBag $bag): array => [
@@ -81,7 +82,7 @@ final readonly class KitCopies
                 'sums' => array_map(self::sum(...), KitSum::each(
                     array_values(array_filter($lines, static fn (KitLine $l): bool => $l->bag === $bag->name)),
                     $this->items,
-                    $content->variants,
+                    $variants,
                 )),
             ], $bags),
             'photos' => array_map(static fn (KitPhoto $photo): array => [
@@ -104,7 +105,7 @@ final readonly class KitCopies
             if ($own !== []) {
                 $copy['groups'][] = [
                     'name' => $group->name,
-                    'sums' => array_map(self::sum(...), KitSum::each($own, $this->items, $content->variants)),
+                    'sums' => array_map(self::sum(...), KitSum::each($own, $this->items, $variants)),
                     'lines' => array_map(fn (KitLine $line): array
                         => $this->line($kit, $line, $bags, $slugs, $picture), $own),
                 ];
@@ -153,7 +154,7 @@ final readonly class KitCopies
     }
 
     /**
-     * Without those that are gone or private themselves, and those with only private things in them.
+     * Without those that are gone or private themselves, and those with only things visitors do not see in them.
      *
      * @return list<KitBag>
      */
@@ -164,7 +165,33 @@ final readonly class KitCopies
         return array_values(array_filter($content->bags, fn (KitBag $bag): bool
             => ($bag->itemId === null || $this->item($bag->itemId) !== null)
                 && !self::isPrivate($bag, $lines)
-                && !self::hasOnlyPrivate($bag, $lines)));
+                && $this->canBeNamed($lines, static fn (KitLine $line): bool => $line->bag === $bag->name)));
+    }
+
+    /**
+     * Without those that are only for things visitors do not see.
+     *
+     * @return list<string>
+     */
+    private function variants(KitContent $content): array
+    {
+        $lines = $content->lines();
+
+        return array_values(array_filter($content->variants, fn (string $variant): bool
+            => $this->canBeNamed($lines, static fn (KitLine $line): bool => $line->variant === $variant)));
+    }
+
+    /**
+     * Whether visitors may read the name of what these lines are in: it would say what the private ones are.
+     *
+     * @param list<KitLine> $lines
+     * @param callable(KitLine): bool $isIn
+     */
+    private function canBeNamed(array $lines, callable $isIn): bool
+    {
+        $own = array_values(array_filter($lines, $isIn));
+
+        return $own === [] || $this->lines($own) !== [];
     }
 
     /** An item in use: others are not spoken of. */
@@ -237,14 +264,6 @@ final readonly class KitCopies
             $lines,
             static fn (KitLine $line): bool => $line->itemId === $bag->itemId && $line->isPrivate,
         );
-    }
-
-    /** @param list<KitLine> $lines */
-    private static function hasOnlyPrivate(KitBag $bag, array $lines): bool
-    {
-        $own = array_filter($lines, static fn (KitLine $line): bool => $line->bag === $bag->name);
-
-        return $own !== [] && array_all($own, static fn (KitLine $line): bool => $line->isPrivate);
     }
 
     /** @param list<KitBag> $bags */

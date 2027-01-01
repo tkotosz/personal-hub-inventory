@@ -140,6 +140,31 @@ final class KitCopiesTest extends TestCase
         self::assertSame([null, 0], self::bagIn($private, [$item->id => $item]));
     }
 
+    public function testABagAndAVariantWithOnlyPrivateAndGoneThingsAreNotNamed(): void
+    {
+        $sold = InventedKits::item('3', 'Cream')
+            ->gone(ItemStatus::Sold, InventedKits::day('2026-12-01'), null, InventedKits::at());
+        self::assertInstanceOf(Item::class, $sold);
+        $path = 'M1 1L9 9Z';
+        $kit = InventedKits::kit('c', 'Mine', [new KitGroup('All', [
+            new KitLine(null, 'Spoon', bag: 'Roll', variant: 'Well'),
+            new KitLine(null, 'Pills', bag: 'Pouch', variant: 'Ill', isPrivate: true),
+            new KitLine($sold->id, bag: 'Pouch', variant: 'Ill'),
+        ])], [new KitBag('Roll'), new KitBag('Pouch'), new KitBag('Empty')], [
+            InventedKits::photo('f1', ['Roll' => $path, 'Pouch' => $path], 'Left'),
+        ], ['Well', 'Ill', 'Unused']);
+
+        foreach ([[$sold->id => $sold], []] as $items) {
+            $content = new KitCopies([], $items, [])->of($kit, [], 'key')->content ?? [];
+
+            self::assertSame(['Roll', 'Empty'], Found::texts(Found::at($content, 'bags'), 'name'));
+            self::assertSame(['Roll'], Found::texts(Found::at($content, 'photos', 0, 'outlines'), 'bag'));
+            self::assertSame(['Well', 'Unused'], Found::at($content, 'variants'));
+            self::assertSame(['Well', 'Unused'], Found::texts(Found::at($content, 'sums'), 'variant'));
+            self::assertSame(['Well', 'Unused'], Found::texts(Found::at($content, 'bags', 0, 'sums'), 'variant'));
+        }
+    }
+
     public function testPicturesHaveOtherNamesWithAnotherKey(): void
     {
         $kit = self::kits()[0];
