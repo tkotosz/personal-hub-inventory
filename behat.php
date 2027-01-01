@@ -17,6 +17,7 @@ use App\Tests\Application\OrdersContext;
 use App\Tests\Application\PurchasesContext;
 use App\Tests\Application\ReadingContext;
 use App\Tests\Application\RemindersContext;
+use App\Tests\Application\SitePhotoContext;
 use App\Tests\TestContainer;
 use Behat\Config\Config;
 use Behat\Config\Profile;
@@ -48,6 +49,7 @@ return new Config()->withProfile(
             KitsContext::class,
             KitPhotosContext::class,
             KitsOnSiteContext::class,
+            SitePhotoContext::class,
         ),
     ),
 );

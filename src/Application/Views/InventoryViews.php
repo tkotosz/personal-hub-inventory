@@ -454,6 +454,7 @@ final readonly class InventoryViews
                 $photos[0] ?? null,
                 Reminders::next($item, $now, $this->clock->zone),
                 array_find($own, static fn (Entry $e): bool => $e->id === $item->officialLinkId),
+                array_find($photos, static fn (Entry $e): bool => $e->id === $item->sitePhotoId),
             );
         }
 

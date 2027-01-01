@@ -171,7 +171,7 @@ final class KitCopiesTest extends TestCase
         $copies = new KitCopies([], self::items(), self::entries());
         $one = $copies->of($kit, [], 'one')->pictures ?? [];
 
-        self::assertEqualsCanonicalizing(['f1', 'f5'], array_values($one));
+        self::assertEqualsCanonicalizing(['f2', 'f5'], array_values($one));
         self::assertSame($one, $copies->of($kit, [], 'one')->pictures ?? []);
         self::assertSame([], array_intersect_key($one, $copies->of($kit, [], 'two')->pictures ?? []));
         self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', array_key_first($one) ?? '');
@@ -266,7 +266,8 @@ final class KitCopiesTest extends TestCase
     /** @return array<string, Item> */
     private static function items(): array
     {
-        $tent = InventedKits::item('1', 'Tent', 1240, 'Dry')->withOfficialLink(InventedKits::id('e1'));
+        $tent = InventedKits::item('1', 'Tent', 1240, 'Dry')->withOfficialLink(InventedKits::id('e1'))
+            ->withSitePhoto(InventedKits::id('e4'), InventedKits::at());
         $bike = InventedKits::item('2', 'Gravel bike', 9850, 'Goes anywhere');
 
         return [$tent->id => $tent, $bike->id => $bike];

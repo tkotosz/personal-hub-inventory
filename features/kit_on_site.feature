@@ -113,6 +113,7 @@ Feature: Kits on the owner's site
 
   Scenario: Pictures are made small, soon after
     Given the owner adds the file "inventory/tent.jpg" as "PHOTO" to "Tent"
+    And the owner chose the photo "tent.jpg" of "Tent" for the site
     And the owner gave the kit "Weekend by bike" these photos:
       | file     | title         |
       | left.jpg | From the left |
@@ -127,6 +128,7 @@ Feature: Kits on the owner's site
 
   Scenario: A photo that is replaced
     Given the owner adds the file "inventory/tent.jpg" as "PHOTO" to "Tent"
+    And the owner chose the photo "tent.jpg" of "Tent" for the site
     And the owner put the kit "Weekend by bike" on the site
     And the missing pictures are made
     And the picture of "Tent" at "weekend-by-bike" is made of "tent.jpg"
@@ -138,6 +140,7 @@ Feature: Kits on the owner's site
 
   Scenario: A file nothing can be made of is tried again a day later
     Given the owner adds the file "inventory/tent.jpg" as "PHOTO" to "Tent"
+    And the owner chose the photo "tent.jpg" of "Tent" for the site
     And the file of "Tent" cannot be read
     And the owner put the kit "Weekend by bike" on the site
     When the missing pictures are made

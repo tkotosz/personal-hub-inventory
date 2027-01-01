@@ -26,6 +26,8 @@ final class EntriesContext implements Context
     /** @var array<string, string> the notes added, by text */
     private array $notes = [];
 
+    private int $files = 0;
+
     public function __construct(private readonly Pipelines $pipelines, private readonly LastResult $last)
     {
     }
@@ -75,7 +77,7 @@ final class EntriesContext implements Context
         $this->add(new NewEntry(
             $this->last->item($name),
             'FILE',
-            fileId: '01a27107-0000-7000-8000-00000000f00' . (count($this->notes) + 1),
+            fileId: '01a27107-0000-7000-8000-00000000f00' . ++$this->files,
             path: $path,
             name: basename($path),
             mediaType: 'image/jpeg',

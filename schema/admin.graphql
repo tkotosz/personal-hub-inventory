@@ -37,6 +37,8 @@ type Item @key(fields: "id") {
   about: String
   "The one of its links that is its official page."
   officialLink: ItemEntry
+  "The one of its photos visitors see where it is on the owner's site. Null until one is chosen."
+  sitePhoto: ItemEntry
   status: ItemStatus!
   "The day it went (for a status other than IN_USE)."
   goneOn: String
@@ -844,6 +846,8 @@ type Mutation {
   addItemLink(input: AddItemLinkInput!): ItemEntryPayload!
   addItemFile(input: AddItemFileInput!): ItemEntryPayload!
   removeItemEntry(id: ID!): RemoveItemEntryPayload!
+  "Chooses the photo visitors see of it; null: none. Codes: NOT_FOUND, NOT_A_PHOTO."
+  chooseSitePhoto(itemId: ID!, entryId: ID): ItemPayload!
   "Writes a kit whole: a new one without an id; else with the version it was read with (KIT_CHANGED: it was changed since)."
   saveKit(id: ID, version: Int, input: InventoryKitInput!): InventoryKitPayload!
   "Adds one thing to a kit, the rest as it is."

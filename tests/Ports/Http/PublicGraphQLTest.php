@@ -124,9 +124,10 @@ final class PublicGraphQLTest extends TestCase
     {
         $kernel = TestContainer::kernel();
         $container = $kernel->container();
-        $bike = InventedKits::item('1', 'Bike', 9850, 'Goes anywhere');
+        $photo = InventedKits::picture('e1', InventedKits::id('1'), 'f1');
+        $bike = InventedKits::item('1', 'Bike', 9850, 'Goes anywhere')->withSitePhoto($photo->id, InventedKits::at());
         $container->get(Inventory::class)->addItem($bike);
-        $container->get(Inventory::class)->addEntry(InventedKits::picture('e1', $bike->id, 'f1'), $bike);
+        $container->get(Inventory::class)->addEntry($photo, $bike);
         $bags = range(1, $groups);
         $outlines = array_fill_keys(array_map(static fn (int $n): string => "Bag $n", $bags), 'M1 1L9 9Z');
         $facts = array_map(static fn (int $n): KitFact => new KitFact("Fact $n", 'Yes'), $bags);

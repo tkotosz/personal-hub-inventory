@@ -10,6 +10,8 @@ use App\Application\AddItemEntry\Data\NewEntry;
 use App\Application\AddPurchaseFile\AddPurchaseFile;
 use App\Application\AddPurchaseFile\Data\AddedPurchaseFile;
 use App\Application\AddPurchaseFile\Data\NewPurchaseFile;
+use App\Application\ChooseSitePhoto\ChooseSitePhoto;
+use App\Application\ChooseSitePhoto\Data\SitePhotoChoice;
 use App\Application\CreateCategory\CreateCategory;
 use App\Application\CreateCategory\Data\NewCategory;
 use App\Application\CreateItem\CreateItem;
@@ -145,6 +147,12 @@ final class AdminSubgraph
                 'Mutation.addItemLink' => fn (mixed $r, array $a): array => $this->addEntry('LINK', $a),
                 'Mutation.addItemFile' => fn (mixed $r, array $a): array => $this->addEntry('FILE', $a),
                 'Mutation.removeItemEntry' => fn (mixed $r, array $a): array => $this->removeEntry($a),
+                'Mutation.chooseSitePhoto' => fn (mixed $r, array $a): array => $this->itemPayload(
+                    $this->pipelines->run(ChooseSitePhoto::class, new SitePhotoChoice(
+                        Arguments::string($a, 'itemId') ?? '',
+                        Arguments::string($a, 'entryId'),
+                    )),
+                ),
                 'Mutation.createItemCategory' => fn (mixed $r, array $a): array => $this->categoryPayload(
                     $this->pipelines->run(CreateCategory::class, new NewCategory(
                         Arguments::string(Arguments::input($a), 'name') ?? '',

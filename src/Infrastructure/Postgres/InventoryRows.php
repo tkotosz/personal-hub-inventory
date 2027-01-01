@@ -45,7 +45,7 @@ final readonly class InventoryRows
         . 'location, acquired, acquired_on, purchase_id, price_minor, price_currency, '
         . "to_char(warranty_until, 'YYYY-MM-DD') AS warranty_until, warranty_note, "
         . "to_char(return_by, 'YYYY-MM-DD') AS return_by, status, to_char(gone_on, 'YYYY-MM-DD') AS gone_on, "
-        . 'gone_minor, gone_currency, weight_grams, weight_from, about, official_link_id, '
+        . 'gone_minor, gone_currency, weight_grams, weight_from, about, official_link_id, site_photo_id, '
         . "to_char(created_at AT TIME ZONE 'UTC', " . self::TEXT . ') AS created_at, '
         . "to_char(updated_at AT TIME ZONE 'UTC', " . self::TEXT . ') AS updated_at, '
         . "to_char(deleted_at AT TIME ZONE 'UTC', " . self::TEXT . ') AS deleted_at';
@@ -93,6 +93,7 @@ final readonly class InventoryRows
             'weight_from' => $facts->weight?->from->value,
             'about' => $facts->about,
             'official_link_id' => $item->officialLinkId,
+            'site_photo_id' => $item->sitePhotoId,
             'created_at' => self::time($item->createdAt),
             'updated_at' => self::time($item->updatedAt),
             'deleted_at' => $item->deletedAt === null ? null : self::time($item->deletedAt),
@@ -147,6 +148,7 @@ final readonly class InventoryRows
             self::moment($row, 'updated_at') ?? throw new RuntimeException('A stored item has no time'),
             self::moment($row, 'deleted_at'),
             self::nullableString($row, 'official_link_id'),
+            self::nullableString($row, 'site_photo_id'),
         );
     }
 

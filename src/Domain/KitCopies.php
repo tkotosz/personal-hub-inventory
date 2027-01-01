@@ -213,12 +213,12 @@ final readonly class KitCopies
         return $url === null || WebAddress::hasLogin($url) ? null : $url;
     }
 
-    /** The file of its first photo. */
+    /** The file of the photo the owner chose for visitors; never another one in its place. */
     private function photoOf(Item $item): ?string
     {
         return array_find(
             $this->entries[$item->id] ?? [],
-            static fn (Entry $entry): bool => $entry->isPhoto(),
+            static fn (Entry $entry): bool => $entry->id === $item->sitePhotoId && $entry->isPhoto(),
         )?->file?->fileId;
     }
 
