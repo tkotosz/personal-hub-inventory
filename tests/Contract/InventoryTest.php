@@ -29,7 +29,9 @@ use App\Domain\Urgency;
 use App\Domain\Weight;
 use App\Infrastructure\InMemory\InMemoryInventory;
 use App\Infrastructure\Postgres\Connection;
+use App\Infrastructure\Postgres\Database;
 use App\Infrastructure\Postgres\PostgresInventory;
+use App\Infrastructure\Postgres\SiteCopies;
 use Closure;
 use DateTimeZone;
 use LogicException;
@@ -446,6 +448,7 @@ final class InventoryTest extends TestCase
             self::$pdo,
             new EventRecorder(new PdoOutbox(self::$pdo), 'inventory'),
             new DateTimeZone('Europe/Budapest'),
+            new SiteCopies(new Database(self::$pdo)),
         );
     }
 }

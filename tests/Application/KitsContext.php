@@ -258,6 +258,7 @@ final class KitsContext implements Context
                 part: $text('part'),
                 variant: $text('variant'),
                 isWorn: $text('worn') === 'yes',
+                isPrivate: $text('private') === 'yes',
             );
         }
 

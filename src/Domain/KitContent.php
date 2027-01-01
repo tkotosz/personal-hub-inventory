@@ -6,8 +6,8 @@ namespace App\Domain;
 
 /**
  * What a kit holds: its name, some words and facts, the item it describes (a bike), the variants it
- * changes with ("Summer", "Winter"), its bags, and its things in groups. Everything a line names is
- * there, no name is used twice, and no item is taken twice.
+ * changes with ("Summer", "Winter"), its bags, its things in groups, and a photo or two of it all packed. Everything
+ * a line or a photo names is there, no name is used twice, and no item is taken twice.
  */
 final readonly class KitContent
 {
@@ -17,12 +17,14 @@ final readonly class KitContent
     public const int MAX_BAGS = 30;
     public const int MAX_GROUPS = 30;
     public const int MAX_LINES = 300;
+    public const int MAX_PHOTOS = 2;
 
     /**
      * @param list<KitFact> $facts
      * @param list<string> $variants
      * @param list<KitBag> $bags
      * @param list<KitGroup> $groups
+     * @param list<KitPhoto> $photos
      */
     private function __construct(
         public string $name,
@@ -32,6 +34,7 @@ final readonly class KitContent
         public array $variants,
         public array $bags,
         public array $groups,
+        public array $photos,
     ) {
     }
 
@@ -40,6 +43,7 @@ final readonly class KitContent
      * @param list<string> $variants
      * @param list<KitBag> $bags
      * @param list<KitGroup> $groups
+     * @param list<KitPhoto> $photos
      */
     public static function from(
         string $name,
@@ -49,6 +53,7 @@ final readonly class KitContent
         array $variants,
         array $bags,
         array $groups,
+        array $photos = [],
     ): self|InvalidInput {
         $bagNames = array_map(static fn (KitBag $b): string => $b->name, $bags);
         $groupNames = array_map(static fn (KitGroup $g): string => $g->name, $groups);
@@ -59,11 +64,28 @@ final readonly class KitContent
             ?? self::tooMany('bags', $bags, self::MAX_BAGS)
             ?? self::tooMany('groups', $groups, self::MAX_GROUPS)
             ?? self::tooMany('groups', $lines, self::MAX_LINES)
+            ?? self::tooMany('photos', $photos, self::MAX_PHOTOS)
             ?? self::usedTwice('variants', $variants)
             ?? self::usedTwice('bags', $bagNames)
             ?? self::usedTwice('groups', $groupNames)
             ?? self::wrongLine($groups, $bagNames, $variants)
-            ?? new self($name, $text, $describesId, $facts, $variants, $bags, $groups);
+            ?? self::wrongOutline($photos, $bagNames)
+            ?? new self($name, $text, $describesId, $facts, $variants, $bags, $groups, $photos);
+    }
+
+    /** @param list<KitPhoto> $photos in place of those it has */
+    public function withPhotos(array $photos): self|InvalidInput
+    {
+        return self::from(
+            $this->name,
+            $this->text,
+            $this->describesId,
+            $this->facts,
+            $this->variants,
+            $this->bags,
+            $this->groups,
+            $photos,
+        );
     }
 
     /** With one more thing, at the end of the group of that name (case and accents ignored), or in a new group. */
@@ -86,6 +108,7 @@ final readonly class KitContent
             $this->variants,
             $this->bags,
             $groups,
+            $this->photos,
         );
     }
 
@@ -167,6 +190,33 @@ final readonly class KitContent
                     );
                 }
                 $before[] = $line;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param list<KitPhoto> $photos
+     * @param list<string> $bags
+     */
+    private static function wrongOutline(array $photos, array $bags): ?InvalidInput
+    {
+        foreach ($photos as $p => $photo) {
+            $outlined = [];
+            foreach ($photo->outlines as $o => $outline) {
+                $path = ['input', 'photos', (string) $p, 'outlines', (string) $o, 'bag'];
+                if (!in_array($outline->bag, $bags, true)) {
+                    return new InvalidInput('NO_SUCH_BAG', $path, "The kit has no bag \"$outline->bag\".");
+                }
+                if (in_array($outline->bag, $outlined, true)) {
+                    return new InvalidInput(
+                        'NAME_USED_TWICE',
+                        $path,
+                        "\"$outline->bag\" has an outline on this photo already.",
+                    );
+                }
+                $outlined[] = $outline->bag;
             }
         }
 

@@ -41,7 +41,7 @@ final readonly class KeepKit
                 return KitChanged::error();
             }
         }
-        $content = $this->fields->read($writing->kit);
+        $content = $this->fields->read($writing->kit, $before->content->photos ?? []);
         if ($content instanceof InvalidInput) {
             return $content;
         }

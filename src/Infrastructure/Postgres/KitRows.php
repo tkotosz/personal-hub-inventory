@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Postgres;
 
+use App\Domain\FileRef;
 use App\Domain\Kit;
 use App\Domain\KitBag;
 use App\Domain\KitContent;
 use App\Domain\KitFact;
 use App\Domain\KitGroup;
 use App\Domain\KitLine;
+use App\Domain\KitOutline;
+use App\Domain\KitPhoto;
 use App\Domain\Weight;
 use RuntimeException;
 
@@ -39,6 +42,17 @@ final readonly class KitRows
                 'name' => $g->name,
                 'lines' => array_map(self::lineData(...), $g->lines),
             ], $content->groups),
+            'photos' => array_map(static fn (KitPhoto $p): array => [
+                'file' => $p->file->fileId,
+                'path' => $p->file->path,
+                'name' => $p->file->name,
+                'mediaType' => $p->file->mediaType,
+                'size' => $p->file->size,
+                'title' => $p->title,
+                'width' => $p->width,
+                'height' => $p->height,
+                'outlines' => array_map(static fn (KitOutline $o): array => [$o->bag, $o->path], $p->outlines),
+            ], $content->photos),
         ], JSON_PRESERVE_ZERO_FRACTION);
     }
 
@@ -68,6 +82,7 @@ final readonly class KitRows
                 self::needed(self::text($g, 'name')),
                 array_map(self::line(...), self::list($g, 'lines')),
             ), self::list($data, 'groups')),
+            array_map(self::photo(...), self::list($data, 'photos')),
         );
 
         return new Kit(
@@ -125,6 +140,35 @@ final readonly class KitRows
             ($data['private'] ?? null) === true,
             self::text($data, 'note'),
         );
+    }
+
+    /**
+     * @param array<array-key, mixed> $data
+     * @throws RuntimeException a photo that is none
+     */
+    private static function photo(array $data): KitPhoto
+    {
+        $number = static fn (string $key): ?int => is_int($data[$key] ?? null) ? $data[$key] : null;
+        $photo = KitPhoto::from(
+            FileRef::restore(
+                self::needed(self::text($data, 'file')),
+                self::needed(self::text($data, 'path')),
+                self::needed(self::text($data, 'name')),
+                self::text($data, 'mediaType'),
+                $number('size'),
+            ),
+            self::text($data, 'title'),
+            $number('width') ?? 0,
+            $number('height') ?? 0,
+            array_map(static function (array $o): KitOutline {
+                $outline = KitOutline::from(self::needed(self::text($o, 0)), self::needed(self::text($o, 1)), []);
+
+                return $outline instanceof KitOutline ? $outline : self::noKit();
+            }, self::list($data, 'outlines')),
+            [],
+        );
+
+        return $photo instanceof KitPhoto ? $photo : self::noKit();
     }
 
     /** @param array<array-key, mixed> $data */

@@ -10,12 +10,16 @@ use App\Domain\KitContent;
 use App\Domain\KitFact;
 use App\Domain\KitGroup;
 use App\Domain\KitLine;
+use App\Domain\KitPhoto;
 use App\Domain\Kits;
 use App\Domain\Weight;
 use App\Infrastructure\InMemory\InMemoryInventory;
 use App\Infrastructure\InMemory\InMemoryKits;
 use App\Infrastructure\Postgres\Connection;
+use App\Infrastructure\Postgres\Database;
 use App\Infrastructure\Postgres\PostgresKits;
+use App\Infrastructure\Postgres\SiteCopies;
+use App\Tests\Support\InventedKits;
 use Closure;
 use LogicException;
 use PDO;
@@ -83,6 +87,13 @@ final class KitsTest extends TestCase
                     new KitLine(null, 'Pills', isPrivate: true),
                 ]),
             ],
+            [
+                InventedKits::photo('f1', [
+                    'Seat pack' => 'M10 10C20 10 30.5 20 30 30L10 30Z',
+                    'On me' => 'M1 1L9 9Z',
+                ], 'Left'),
+                InventedKits::photo('f2'),
+            ],
         ), self::at('2026-12-13T10:00:00.123456Z'), self::at('2026-12-13T10:05:00.654321Z'));
 
         $kits->add($kit);
@@ -145,6 +156,7 @@ final class KitsTest extends TestCase
      * @param list<string> $variants
      * @param list<KitBag> $bags
      * @param list<KitGroup> $groups
+     * @param list<KitPhoto> $photos
      */
     private static function content(
         string $name,
@@ -154,8 +166,9 @@ final class KitsTest extends TestCase
         array $variants = [],
         array $bags = [],
         array $groups = [],
+        array $photos = [],
     ): KitContent {
-        $content = KitContent::from($name, $text, $describes, $facts, $variants, $bags, $groups);
+        $content = KitContent::from($name, $text, $describes, $facts, $variants, $bags, $groups, $photos);
 
         return $content instanceof KitContent ? $content : throw new LogicException($content->message);
     }
@@ -187,7 +200,11 @@ final class KitsTest extends TestCase
         self::$pdo = $pdo;
 
         return [
-            new PostgresKits($pdo, new EventRecorder(new PdoOutbox($pdo), 'inventory')),
+            new PostgresKits(
+                $pdo,
+                new EventRecorder(new PdoOutbox($pdo), 'inventory'),
+                new SiteCopies(new Database($pdo)),
+            ),
             static function () use ($pdo): array {
                 $rows = $pdo->query('SELECT type, event FROM outbox ORDER BY ctid');
                 $announced = [];

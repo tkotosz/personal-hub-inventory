@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Shared;
 
+use App\Domain\FileRef;
 use App\Domain\InvalidInput;
 use App\Domain\Inventory;
 use App\Domain\KitBag;
@@ -12,6 +13,8 @@ use App\Domain\KitFact;
 use App\Domain\KitGroup;
 use App\Domain\KitLine;
 use App\Domain\KitName;
+use App\Domain\KitOutline;
+use App\Domain\KitPhoto;
 use App\Domain\Line;
 use App\Domain\Text;
 use RuntimeException;
@@ -23,8 +26,11 @@ final readonly class KitFields
     {
     }
 
-    /** @throws RuntimeException the store is down */
-    public function read(KitInput $input): KitContent|InvalidInput
+    /**
+     * @param list<KitPhoto> $photos those the kit has, which stay when none are given
+     * @throws RuntimeException the store is down
+     */
+    public function read(KitInput $input, array $photos = []): KitContent|InvalidInput
     {
         $name = KitName::from($input->name, ['input', 'name']);
         if ($name instanceof InvalidInput) {
@@ -54,8 +60,27 @@ final readonly class KitFields
         if ($groups instanceof InvalidInput) {
             return $groups;
         }
+        $given = $input->photos === null ? $photos : $this->photos($input->photos, ['input', 'photos']);
+        if ($given instanceof InvalidInput) {
+            return $given;
+        }
+        $content = KitContent::from($name, $text, $describes, $facts, $variants, $bags, $groups, $given);
 
-        return KitContent::from($name, $text, $describes, $facts, $variants, $bags, $groups);
+        return $input->photos === null && $content instanceof InvalidInput && ($content->path[1] ?? '') === 'photos'
+            // they were right before, so a bag was taken out or renamed
+            ? new InvalidInput('BAG_ON_PHOTO', ['input', 'bags'], 'A photo of the kit has the outline of a bag that '
+                . 'is not in it any more: give the photos too, with the outline taken off or named anew.')
+            : $content;
+    }
+
+    /**
+     * @param list<KitPhotoInput> $photos
+     * @param list<string> $path their field
+     * @return list<KitPhoto>|InvalidInput
+     */
+    public function photos(array $photos, array $path): array|InvalidInput
+    {
+        return self::each($photos, $path, self::photo(...));
     }
 
     /**
@@ -160,6 +185,29 @@ final readonly class KitFields
         $itemId = $this->item($input->itemId, [...$path, 'itemId']);
 
         return $itemId instanceof InvalidInput ? $itemId : new KitBag($name, $input->liters, $itemId);
+    }
+
+    /** @param list<string> $path the photo's field */
+    private static function photo(KitPhotoInput $input, array $path): KitPhoto|InvalidInput
+    {
+        $file = FileRef::from($input->fileId, $input->path, $input->name, $input->mediaType, $input->size);
+        if ($file instanceof InvalidInput) {
+            return new InvalidInput($file->code, [...$path, ...array_slice($file->path, 1)], $file->message);
+        }
+        $title = Line::optional($input->title, 'title', KitName::MAX, $path);
+        if ($title instanceof InvalidInput) {
+            return $title;
+        }
+        $outlines = self::each(
+            $input->outlines,
+            [...$path, 'outlines'],
+            static fn (array $given, array $at): KitOutline|InvalidInput
+                => KitOutline::from(trim($given[0]), $given[1], [...$at, 'path']),
+        );
+
+        return $outlines instanceof InvalidInput
+            ? $outlines
+            : KitPhoto::from($file, $title, $input->width, $input->height, $outlines, $path);
     }
 
     /**

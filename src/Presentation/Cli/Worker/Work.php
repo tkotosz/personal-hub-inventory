@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace App\Presentation\Cli\Worker;
 
 use AMQPChannel;
+use App\Application\MakeSitePictures\Data\PictureRound;
+use App\Application\MakeSitePictures\MakeSitePictures;
 use App\Application\PurgeItems\Data\PurgeRound;
 use App\Application\PurgeItems\PurgeItems;
 use App\Application\ReadOrderMails\Data\ReadingRound;
 use App\Application\ReadOrderMails\ReadOrderMails;
+use App\Application\RenewSiteKits\Data\RenewRound;
+use App\Application\RenewSiteKits\RenewSiteKits;
 use App\Application\SendOrderAlerts\Data\AlertRound;
 use App\Application\SendOrderAlerts\SendOrderAlerts;
 use App\Application\SendReminders\Data\ReminderRound;
@@ -34,11 +38,12 @@ use Turnout\Pipelines;
 
 /**
  * The worker's rounds, until asked to stop: once a minute the reminders due sent (into the
- * outbox), the mails about orders read and what is due to be told of the orders sent, once a day
- * the items deleted more than 30 days ago purged; then the outbox sent to the broker, and the
- * events waiting on the service's queue handled. A round that fails is logged and the next one
- * tries again (a broker restarting, a database busy). After each round it reports, so a stop
- * (Ctrl+C, SIGTERM from `docker stop`) ends it between rounds.
+ * outbox), the mails about orders read and what is due to be told of the orders sent, the missing
+ * pictures of the owner's site made, once a day (and at the start) the site's copies made anew and the
+ * items deleted more than 30 days ago purged; then the outbox sent to the broker, and the events
+ * waiting on the service's queue handled. A round that fails is logged and the next one tries
+ * again (a broker restarting, a database busy). After each round it reports, so a stop (Ctrl+C,
+ * SIGTERM from `docker stop`) ends it between rounds.
  */
 final readonly class Work
 {
@@ -91,9 +96,20 @@ final readonly class Work
         }
     }
 
-    /** The scheduled jobs: every minute the reminders and the orders, once a day (and at the start) the purge. */
+    /**
+     * The scheduled jobs: every minute the reminders, the orders and the pictures, once a day (and at the start) the
+     * site's copies and the purge. The copies first: what should not be in them is read until then.
+     */
     private function scheduled(bool $newDay): void
     {
+        if ($newDay) {
+            $renewed = $this->pipelines->run(RenewSiteKits::class, new RenewRound());
+            if ($renewed instanceof BrokenPipe) {
+                $this->logger->error('Making the copies for the site anew failed: {message}', [
+                    'message' => $renewed->exception->getMessage(),
+                ]);
+            }
+        }
         $sent = $this->pipelines->run(SendReminders::class, new ReminderRound());
         if ($sent instanceof BrokenPipe) {
             $this->logger->error('Sending reminders failed: {message}', ['message' => $sent->exception->getMessage()]);
@@ -101,6 +117,7 @@ final readonly class Work
             $this->logger->info('Reminders sent', ['count' => $sent->count]);
         }
         $this->orders();
+        $this->pictures();
         if ($newDay) {
             $purged = $this->pipelines->run(PurgeItems::class, new PurgeRound());
             if ($purged instanceof BrokenPipe) {
@@ -131,6 +148,27 @@ final readonly class Work
             ]);
         } elseif ($told->count > 0) {
             $this->logger->info('Order alerts sent', ['count' => $told->count]);
+        }
+    }
+
+    /** The pictures of the kits on the owner's site that are still missing. */
+    private function pictures(): void
+    {
+        $made = $this->pipelines->run(MakeSitePictures::class, new PictureRound());
+        if ($made instanceof BrokenPipe) {
+            $this->logger->error('Making pictures for the site failed: {message}', [
+                'message' => $made->exception->getMessage(),
+            ]);
+
+            return;
+        }
+        if ($made->count > 0) {
+            $this->logger->info('Pictures for the site made', ['count' => $made->count]);
+        }
+        if ($made->unreadable !== []) {
+            $this->logger->warning('No pictures for the site could be made of these files', [
+                'files' => $made->unreadable,
+            ]);
         }
     }
 

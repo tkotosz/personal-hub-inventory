@@ -6,6 +6,8 @@ namespace App\Presentation\Events;
 
 use App\Application\AnswerReindex\AnswerReindex;
 use App\Application\AnswerReindex\Data\ReindexAsked;
+use App\Application\ForgetSitePictures\Data\FileChanged;
+use App\Application\ForgetSitePictures\ForgetSitePictures;
 use CloudEvents\V1\CloudEventInterface;
 use OpenTelemetry\API\Globals;
 use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
@@ -77,11 +79,22 @@ final readonly class HandleEvent
         );
     }
 
+    /** `{ id, path }` (contract/files.md). */
+    private static function file(CloudEventInterface $event): FileChanged
+    {
+        $data = $event->getData();
+        $id = is_array($data) ? $data['id'] ?? null : null;
+
+        return new FileChanged(is_string($id) ? $id : '');
+    }
+
     /** @throws RuntimeException when the use case's store is down */
     private function work(CloudEventInterface $event): void
     {
         $result = match ($event->getType()) {
             'search.reindex.requested' => $this->pipelines->run(AnswerReindex::class, self::reindex($event)),
+            'files.file.updated', 'files.file.deleted', 'files.file.restored', 'files.file.purged'
+                => $this->pipelines->run(ForgetSitePictures::class, self::file($event)),
             default => null, // bound by mistake: nothing to do
         };
         if ($result instanceof BrokenPipe) {

@@ -18,13 +18,13 @@ use function Safe\preg_match;
 
 /**
  * The kits in the service's PostgreSQL database (`migrations/006-kits.sql`). A change and its events
- * are saved in one transaction, as in `PostgresInventory`.
+ * are saved in one transaction, as in `PostgresInventory`, and with them the copies visitors of the owner's site get.
  */
 final readonly class PostgresKits implements Kits
 {
     private const string UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
 
-    public function __construct(private PDO $pdo, private EventRecorder $events)
+    public function __construct(private PDO $pdo, private EventRecorder $events, private SiteCopies $copies)
     {
     }
 
@@ -64,6 +64,7 @@ final readonly class PostgresKits implements Kits
     {
         $isKept = false;
         $this->transaction(function () use ($kit, &$isKept): void {
+            $this->copies->hold();
             $isKept = $this->execute(
                 'UPDATE kits SET version = ?, name = ?, content = ?, updated_at = ? WHERE id = ? AND version = ?',
                 [
@@ -76,6 +77,7 @@ final readonly class PostgresKits implements Kits
                 ],
             ) === 1;
             if ($isKept) {
+                $this->copies->renew();
                 $this->announce($kit, 'updated');
             }
         });
@@ -86,7 +88,9 @@ final readonly class PostgresKits implements Kits
     public function delete(Kit $kit): void
     {
         $this->transaction(function () use ($kit): void {
+            $this->copies->hold();
             $this->execute('DELETE FROM kits WHERE id = ?', [$kit->id]);
+            $this->copies->renew();
             $this->events->record('inventory.kit.deleted', $kit->id, ['id' => $kit->id]);
             $this->events->record('inventory.searchDocument.deleted', $kit->id, ['type' => 'kit', 'id' => $kit->id]);
         });

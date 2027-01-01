@@ -26,14 +26,18 @@ use function Safe\preg_match;
  * The inventory in the service's PostgreSQL database (`migrations/001-inventory.sql`, `005-weights.sql`). A change and
  * its events (into the outbox table, through the same connection) are saved in one transaction:
  * `inventory.item.<event>` or `inventory.purchase.<event>`, and the search documents of the items
- * whose words changed.
+ * whose words changed. A changed item changes the copies visitors of the owner's site get of its kits with it.
  */
 final readonly class PostgresInventory implements Inventory
 {
     private const string UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
 
-    public function __construct(private PDO $pdo, private EventRecorder $events, private DateTimeZone $zone)
-    {
+    public function __construct(
+        private PDO $pdo,
+        private EventRecorder $events,
+        private DateTimeZone $zone,
+        private SiteCopies $copies,
+    ) {
     }
 
     public function item(string $id): ?Item
@@ -75,7 +79,9 @@ final readonly class PostgresInventory implements Inventory
     public function saveItem(Item $item, string $event): void
     {
         $this->transaction(function () use ($item, $event): void {
+            $this->copies->hold();
             $this->writeItem($item);
+            $this->copies->renew($item->id);
             $this->announceItem($item, $event);
         });
     }
@@ -210,8 +216,10 @@ final readonly class PostgresInventory implements Inventory
     public function addEntry(Entry $entry, Item $touched): void
     {
         $this->transaction(function () use ($entry, $touched): void {
+            $this->copies->hold();
             $this->insertEntry($entry);
             $this->writeItem($touched);
+            $this->copies->renew($touched->id);
             $this->announceItem($touched, 'updated');
         });
     }
@@ -219,8 +227,10 @@ final readonly class PostgresInventory implements Inventory
     public function removeEntry(Entry $entry, Item $touched, DateTimeImmutable $at): void
     {
         $this->transaction(function () use ($entry, $touched, $at): void {
+            $this->copies->hold();
             $this->execute('UPDATE entries SET removed_at = ? WHERE id = ?', [InventoryRows::time($at), $entry->id]);
             $this->writeItem($touched);
+            $this->copies->renew($touched->id);
             $this->announceItem($touched, 'updated');
         });
     }
@@ -364,7 +374,9 @@ final readonly class PostgresInventory implements Inventory
                 continue;
             }
             $this->transaction(function () use ($id): void {
+                $this->copies->hold();
                 $this->execute('DELETE FROM items WHERE id = ?', [$id]);
+                $this->copies->renew($id);
                 $this->events->record('inventory.item.purged', $id, ['id' => $id]);
             });
             ++$count;

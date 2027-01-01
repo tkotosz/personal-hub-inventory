@@ -3,7 +3,8 @@
 See `README.md` for how it is laid out, run and checked. It meets personal-hub's service contract
 (its `docs/architecture.md`, section 7, and `contract/`); `make contract-verify` in
 personal-hub checks it. Everything runs in containers (`make test`, `make lint`), and needs only
-Docker. The image has the PHP extensions the service needs (amqp, pdo_pgsql, opentelemetry).
+Docker. The image has the PHP extensions the service needs (amqp, pdo_pgsql, opentelemetry), and vips
+(`vips-tools`, `vips-heif`) for the pictures of the owner's site; CI installs it on the runner.
 
 **This repository builds a Docker image and knows nothing of where or how it runs.** What the image accepts is
 in the README ("The image"): keep it in step with the code. Which version runs, with which settings,
@@ -76,8 +77,8 @@ when a release needs a new setting, container or event label, which then changes
   - a contract test for each interface the application tests fake (`tests/Contract/`): the same
     cases for the in-memory and the real adapter, through a data provider;
   - end to end (`tests/EndToEnd/`): a few, through the booted kernel.
-  An adapter of an outside service (Claude's reader) is tested against stand-ins of it
-  (`tests/Adapters/`): what it sends, and what it makes of each answer and error.
+  An adapter of an outside service (Claude's reader, the hub's files) is tested against stand-ins of it
+  (`tests/Adapters/`): what it sends, and what it makes of each answer and error; vips is the real one.
   A behavior is tested at one level only. The conventions are tested too
   (`tests/Architecture/ConventionsTest.php`, PHPUnit): every context is listed in `behat.php`,
   every endpoint is named in `Api` and every command in `Cli`; a failure names the line to write.
@@ -135,6 +136,23 @@ extension is missing: harmless here):
   `KitRows` and `KitResolvers`, and into the case of `tests/Contract/KitsTest.php` that keeps a full kit.
 - Lines, bags and variants point at each other by name, so a renamed bag is renamed in its lines too.
 - What a kit weighs is worked out when it is read (`KitSum`), never kept.
+- `saveKit` without photos leaves them as they are. A bag with an outline on a photo cannot be renamed that way.
+
+## The owner's site
+
+- **Anyone can read it.** What visitors get is named in `KitCopies` and again in `KitCopiesTest`. A new field of a kit or
+  an item is not public until it is written in both, on purpose, and in `schema/public.graphql`.
+- **What the owner takes away is gone within that change.** A store that writes a kit, an item or an entry calls
+  `SiteCopies::hold()` first in its transaction and `renew()` at its end; a new way to change one needs both, and a case
+  in `tests/Contract/SiteKitsTest.php`.
+- A change of `KitCopies` reaches the kits on the site when the worker starts (`RenewSiteKits`).
+- `PostgresPublicKits` reads only `site_kits`, `site_kit_slugs` and `site_kit_pictures`.
+- The picture endpoint (`src/Presentation/Http/Site/`) is routed from outside by its exact path; every other path is for
+  the hub's network only.
+- Every list of objects in `schema/public.graphql` has a `@listSize`; a whole kit stays under 2,500
+  (`PublicGraphQLTest`). Its types begin with `PublicKit`, as the public schema is shared with other services.
+- vips differs between the image and CI's Ubuntu: `vips thumbnail` takes `--export-profile` on both, `--output-profile`
+  only on the newer one.
 
 ## Pitfalls
 
