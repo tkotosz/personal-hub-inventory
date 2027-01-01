@@ -89,7 +89,10 @@ type PublicKitLine {
   kitSlug: String
 }
 
-"The things of one kind."
+"""
+The things of one kind. It has no picture of its own: a page that shows one beside it takes the first picture there is
+among its lines, with that thing's name as its text.
+"""
 type PublicKitGroup {
   name: String!
   "One for each variant, or one when there are none."
